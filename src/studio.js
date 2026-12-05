@@ -15,6 +15,7 @@
   let activeId;
   let selectedId = "";
   let activeDay;
+  let editingTextId;
   let drag;
   let saveNumber = 0;
 
@@ -28,15 +29,15 @@
 
   async function persist(changed = [], addOnly = false) {
     const number = ++saveNumber;
-    if (library) status("Saving on this device...");
+    if (library) status("Autosaving draft…");
     try {
       if (!library) throw new Error("Local storage is unavailable.");
       const { recoveredCopy } = await library.save(activeId, changed, { addOnly });
       if (number === saveNumber) {
-        status(recoveredCopy ? "Saved as a recovered copy because another tab edited this calendar." : "Saved on this device");
+        status(recoveredCopy ? "Recovered draft saved in this browser after an edit in another tab." : "Draft autosaved in this browser");
       }
     } catch {
-      if (number === saveNumber) status("Autosave unavailable. Use Save file to keep your work.", true);
+      if (number === saveNumber) status("Draft autosave unavailable. Use Save version to keep your work.", true);
     }
   }
 
@@ -77,44 +78,59 @@
   function calendarLabel(calendar) {
     const date = `${model.months[calendar.month]} ${calendar.year}`;
     const label = `${date} · ${calendar.name || model.themes[calendar.theme]}`;
-    const release = calendar.releaseSavedAt ? ` ? ${releaseDate.format(new Date(calendar.releaseSavedAt))}` : "";
-    return label + release + (calendar.recoveredCopy ? " ? Recovered copy" : "");
+    const release = calendar.releaseSavedAt ? ` · ${releaseDate.format(new Date(calendar.releaseSavedAt))}` : "";
+    return label + release + (calendar.recoveredCopy ? " · Recovered draft" : "");
   }
 
   function renderSelection() {
     const items = current().objects;
     if (!selected()) selectedId = "";
     const item = selected();
+    const focusedLayer = document.activeElement.dataset.layerId;
     byId("selection").hidden = !items.length;
-    const rows = items.slice().reverse().map(layer => {
+    byId("item-list-title").textContent = `Item list (${items.length})`;
+    const rows = items.slice().reverse().map((layer, index) => {
       const row = element("li");
       const button = element("button", "layer-item", itemLabel(layer));
       button.type = "button";
       button.dataset.layerId = layer.id;
       button.setAttribute("aria-pressed", String(layer.id === selectedId));
+      if (items.length > 1) {
+        const order = index === 0 ? "Front" : index === items.length - 1 ? "Back" : `${index + 1} of ${items.length}`;
+        button.append(element("small", "", order));
+      }
       row.append(button);
       return row;
     });
     byId("layers").replaceChildren(...rows);
-    byId("layer-order").hidden = !item;
-    byId("object-controls").hidden = !item;
+    if (focusedLayer) {
+      const button = byId("layers").querySelector(`[data-layer-id="${CSS.escape(focusedLayer)}"]`);
+      button?.focus({ preventScroll: true });
+    }
+    showItemTools();
     if (!item) return;
     byId("selected-item").textContent = itemLabel(item);
     byId("size").value = item.size;
     byId("rotation").value = item.rotation;
     byId("size-value").value = `${Math.round(item.size)}%`;
     byId("rotation-value").value = `${Math.round(item.rotation)}°`;
-    byId("object-text-field").hidden = item.type !== "text";
+    byId("edit-text").hidden = item.type !== "text";
     byId("object-color-field").hidden = item.type !== "text";
-    if (item.type === "text") {
-      byId("object-text").value = item.text;
-      byId("object-color").value = item.color;
-    }
+    if (item.type === "text") byId("object-color").value = item.color;
     byId("raise").disabled = items.at(-1) === item;
     byId("lower").disabled = items[0] === item;
   }
 
+  function showItemTools() {
+    const hasSelection = Boolean(selected());
+    const listing = byId("layers-panel").open;
+    byId("object-controls").hidden = !hasSelection || listing;
+    byId("edit-selected").hidden = !hasSelection || listing;
+    byId("adjust-layer").hidden = !hasSelection;
+  }
+
   function selectItem(id) {
+    if (selectedId === id) return;
     selectedId = id;
     for (const node of paper.querySelectorAll(".page-object")) {
       const isSelected = node.dataset.id === id;
@@ -135,6 +151,9 @@
     byId("week-start").value = calendar.weekStart;
     for (const button of themeButtons) button.setAttribute("aria-pressed", String(button.dataset.theme === calendar.theme));
     byId("scheme").value = calendar.scheme || "default";
+    byId("theme-summary").textContent = `Theme · ${model.themes[calendar.theme]}`;
+    byId("colors-summary").textContent = `Colors · ${model.schemes[calendar.scheme] || model.schemes.default}`;
+    byId("custom-colors").hidden = calendar.scheme !== "custom";
     const colors = model.colorsFor(calendar);
     for (const [key, input] of colorInputs) input.value = colors[key];
     renderSelection();
@@ -145,6 +164,7 @@
   function activate(calendar, changed) {
     activeId = calendar.id;
     selectedId = "";
+    byId("layers-panel").open = false;
     render();
     persist(changed, true);
   }
@@ -156,6 +176,7 @@
 
   function addObjects(items) {
     selectedId = items.at(-1).id;
+    byId("layers-panel").open = false;
     commit(calendar => calendar.objects.push(...items));
   }
 
@@ -265,8 +286,7 @@
   byId("week-start").addEventListener("change", event => commit(calendar => { calendar.weekStart = Number(event.target.value); }));
   byId("scheme").addEventListener("change", event => commit(calendar => {
     const scheme = event.target.value;
-    if (scheme === "custom") calendar.colors = { ...model.colorsFor(calendar) };
-    else delete calendar.colors;
+      if (scheme === "custom" && !calendar.colors) calendar.colors = { ...model.colorsFor(calendar) };
     calendar.scheme = scheme;
   }));
   for (const button of themeButtons) {
@@ -335,16 +355,27 @@
     });
     byId("sticker-list").append(button);
   }
-  byId("add-text").addEventListener("click", () => {
-    byId("text-value").value = "";
+  function openTextEditor(item) {
+    editingTextId = item?.id;
+    byId("text-title").textContent = item ? "Edit text" : "Add text";
+    byId("text-submit").textContent = item ? "Apply text" : "Add to page";
+    byId("text-value").value = item?.text || "";
     byId("text-dialog").showModal();
+  }
+  byId("add-text").addEventListener("click", () => openTextEditor());
+  byId("edit-text").addEventListener("click", () => {
+    if (selected()?.type === "text") openTextEditor(selected());
   });
   byId("text-form").addEventListener("submit", event => {
     event.preventDefault();
     const text = byId("text-value").value.trim();
     if (!text) return;
     byId("text-dialog").close();
-    addObjects([model.pageObject("text", { text, color: "#945035", size: 18 })]);
+    if (editingTextId) {
+      if (selectedId === editingTextId && selected()?.text !== text) editObject({ text });
+    } else {
+      addObjects([model.pageObject("text", { text, color: "#945035", size: 18 })]);
+    }
   });
 
   byId("add-photo").addEventListener("click", () => byId("photo-input").click());
@@ -380,10 +411,17 @@
     selectItem(id);
     byId("layers").querySelector(`[data-layer-id="${CSS.escape(id)}"]`)?.focus();
   });
-  byId("object-text").addEventListener("change", event => {
-    const text = event.target.value.trim();
-    if (text) editObject({ text });
-    else renderSelection();
+  byId("layers-panel").addEventListener("toggle", showItemTools);
+  byId("adjust-layer").addEventListener("click", () => {
+    byId("layers-panel").open = false;
+    showItemTools();
+    byId("selected-item").focus();
+  });
+  byId("edit-selected").addEventListener("click", () => byId("selected-item").focus());
+  byId("deselect").addEventListener("click", () => {
+    const item = paper.querySelector(`.page-object[data-id="${CSS.escape(selectedId)}"]`);
+    selectItem("");
+    item?.focus({ preventScroll: true });
   });
   byId("object-color").addEventListener("change", event => editObject({ color: event.target.value }));
   for (const setting of ["size", "rotation"]) {
@@ -400,8 +438,9 @@
   byId("remove").addEventListener("click", () => {
     if (!selected()) return;
     commit(calendar => { calendar.objects = calendar.objects.filter(item => item.id !== selectedId); });
+    byId(current().objects.length ? "item-list-title" : "add-photo").focus();
   });
-  for (const [id, put] of [["raise", "push"], ["lower", "unshift"]]) {
+  for (const [id, put, opposite] of [["raise", "push", "lower"], ["lower", "unshift", "raise"]]) {
     byId(id).addEventListener("click", () => {
       if (!selected()) return;
       commit(calendar => {
@@ -410,12 +449,18 @@
         item.preset = false;
         calendar.objects[put](item);
       });
+      if (byId(id).disabled) byId(opposite).focus();
     });
   }
 
   paper.addEventListener("click", event => {
     const node = event.target.closest(".page-object");
-    if (node) return selectItem(node.dataset.id);
+    if (node) {
+      byId("layers-panel").open = false;
+      selectItem(node.dataset.id);
+      showItemTools();
+      return;
+    }
     selectItem("");
     const day = event.target.closest("[data-date]");
     if (day) openDay(day.dataset.date);

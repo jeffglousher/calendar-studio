@@ -142,7 +142,7 @@ async function withBrowser(directory, phase, check, { fragment = "", managedFile
     ` });
     await send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: directory });
     await send("Page.navigate", { url: (managedFiles ? `${managedOrigin}/index.html` : url) + fragment });
-    const saved = () => until("browser autosave", () => evaluate(`document.querySelector('#save-status')?.textContent === 'Saved on this device'`));
+    const saved = () => until("browser autosave", () => evaluate(`document.querySelector('#save-status')?.textContent === 'Draft autosaved in this browser'`));
     const ready = () => until("editor ready", () => evaluate("document.getElementById('loading-screen')?.hidden && !document.getElementById('workspace').inert"));
     await saved();
     await ready();
@@ -241,6 +241,10 @@ async function main() {
   assert.equal(model.readCalendar(legacy).notes["2026-11-26"].text, "Thanksgiving");
   assert.equal(model.readCalendar(legacy).scheme, "default");
   assert.throws(() => model.readCalendar(legacy.replace('"version":1', '"version":99')));
+  const savedPreset = { ...original, scheme: "winter", colors: { grid: "#695a80" } };
+  const reopenedPreset = model.readCalendar(model.writeCalendar(savedPreset).contents);
+  assert.equal(model.colorsFor(reopenedPreset).grid, "#82a7be");
+  assert.equal(model.colorsFor({ ...reopenedPreset, scheme: "custom" }).grid, "#695a80");
   console.log("PASS — November dates, Monday start, leap day, six weeks, and original file compatibility");
 
   const tempRoot = await fs.realpath(os.tmpdir());
@@ -260,11 +264,27 @@ async function main() {
       })()`);
       assert.equal(christmasImages, model.christmasCalendar().objects.length);
       assert.equal(await ui.evaluate(gridColor), "#849d85");
+      const visible = selector => ui.evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)})?.checkVisibility())`);
+      assert.equal(await visible("#week-start"), true);
+      assert.equal(await visible("#scheme"), false);
+      await ui.click("#appearance-panel summary");
+      assert.equal(await visible('#appearance-panel [data-theme="christmas"]'), true);
+      assert.equal(await visible("#scheme"), false);
+      await ui.click("#appearance-panel summary");
+      await ui.click("#colors-panel summary");
+      assert.equal(await visible('#appearance-panel [data-theme="christmas"]'), false);
+      assert.equal(await visible("#scheme"), true);
       await ui.fill("#scheme", "winter", true);
       assert.equal(await ui.evaluate(gridColor), "#82a7be");
+      assert.equal(await visible("#page-grid"), false);
+      await ui.fill("#scheme", "custom", true);
+      assert.equal(await visible("#page-grid"), true);
       await ui.fill("#page-grid", "#123456", true);
       assert.equal(await ui.evaluate(gridColor), "#123456");
-      assert.equal(await ui.evaluate("document.querySelector('#scheme').value"), "custom");
+      await ui.fill("#scheme", "winter", true);
+      assert.equal(await visible("#page-grid"), false);
+      await ui.fill("#scheme", "custom", true);
+      assert.equal(await ui.evaluate(gridColor), "#123456");
       await ui.click("#undo");
       assert.equal(await ui.evaluate(gridColor), "#82a7be");
       await ui.fill("#name", "Rosie", true);
@@ -291,17 +311,49 @@ async function main() {
       assert.ok(longHeading.textHeight <= longHeading.boxHeight + 1 && longHeading.dateBottom < longHeading.gridTop, JSON.stringify(longHeading));
       await ui.send("Emulation.setEmulatedMedia", { media: "screen" });
       const sticker = await ui.evaluate("document.querySelector('#calendar-objects .page-object').dataset.id");
+      await ui.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 850, deviceScaleFactor: 1, mobile: false });
+      const paperTop = await ui.evaluate("document.getElementById('paper').getBoundingClientRect().top");
       await ui.click(`[data-id="${sticker}"]`);
+      assert.equal(await ui.evaluate("document.getElementById('paper').getBoundingClientRect().top"), paperTop);
       assert.equal(await ui.evaluate("document.getElementById('layers-panel').open"), false);
       assert.equal(await ui.evaluate("document.getElementById('object-controls').hidden"), false);
+      assert.equal(await visible("#edit-selected"), true);
+      await ui.click("#edit-selected");
+      assert.equal(await ui.evaluate("document.activeElement.id"), "selected-item");
+      await ui.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1080, deviceScaleFactor: 1, mobile: false });
       await ui.click("#layers-panel summary");
+      assert.equal(await visible("#layers button"), true);
       assert.ok(await ui.evaluate("Boolean(document.querySelector('#layers button[aria-pressed=true]'))"));
-      console.log("PASS — larger printed name, room for long names, direct object selection, and collapsed Layers");
+      await until("item list hides adjustment controls", async () => !await visible("#size"));
+      await ui.click("#layers button");
+      assert.equal(await visible("#rotation"), false);
+      await ui.click(`#layers [data-layer-id="${sticker}"]`);
+      await ui.click("#adjust-layer");
+      assert.equal(await visible("#size"), true);
+      assert.equal(await visible("#layers button"), false);
+      console.log("PASS — print title, stable narrow preview, explicit inspector focus, and collapsed Item list");
       await ui.click("#raise");
+      await ui.click("#appearance-panel summary");
       await ui.click('[data-theme="plain"]');
       assert.ok(await ui.evaluate(`document.querySelector('#calendar-objects [data-id="${sticker}"]')`));
       await ui.click("#undo");
-      console.log("PASS — December deep link, Christmas Day, all Christmas illustrations, preset and custom colors, and color undo");
+      for (const text of ["First label", "Second label"]) {
+        await ui.click("#add-text");
+        await ui.fill("#text-value", text);
+        await ui.click("#text-submit");
+      }
+      const [firstText, secondText] = await ui.evaluate("[...document.querySelectorAll('.text-object')].map(node => node.dataset.id)");
+      await ui.click(`[data-id="${firstText}"]`);
+      await ui.click("#edit-text");
+      assert.equal(await ui.evaluate("document.activeElement.id"), "text-value");
+      await ui.fill("#text-value", "Edited first label");
+      await ui.click("#text-submit");
+      await ui.click(`[data-id="${secondText}"]`);
+      assert.equal(await ui.evaluate(`document.querySelector('[data-id="${firstText}"]').textContent`), "Edited first label");
+      assert.equal(await ui.evaluate(`document.querySelector('[data-id="${secondText}"]').textContent`), "Second label");
+      for (let i = 0; i < 3; i++) await ui.click("#undo");
+      assert.equal(await ui.evaluate("document.querySelectorAll('.text-object').length"), 0);
+      console.log("PASS — December layout, theme, custom palette restoration, and text edits scoped to the selected item");
 
       await ui.evaluate(`window.calendarSwaps = 0;
         document.getElementById('calendar-dates').addEventListener('htmx:afterSwap', () => window.calendarSwaps++); true`);
@@ -349,6 +401,7 @@ async function main() {
       assert.ok(parseFloat(top) < 80, `photo moved to ${top}`);
       await ui.fill("#size", "18", true);
       await ui.fill("#rotation", "16", true);
+      await ui.fill("#scheme", "custom", true);
       await ui.fill("#page-grid", "#695a80", true);
       first = await saveRelease(ui, directory);
       assert.equal(first.calendar.notes[date].text, "Draft release\nBring pie");
@@ -474,9 +527,10 @@ async function main() {
         window.showDirectoryPicker = async () => studioFolder;
       })()`);
       await ui.click("#save-file");
-      await until("fixed folder location shown", () => ui.evaluate(`document.getElementById('library-location').textContent === ${JSON.stringify(fixedWorkspace.path)} && !document.getElementById('choose-folder').disabled`));
-      await ui.click("#choose-folder");
-      await until("Studio folder rejected", () => ui.evaluate("document.getElementById('library-status').textContent.includes('contains the Studio app')"));
+      await until("save connection prompt shown", () => ui.evaluate(`document.getElementById('connect-save-dialog').open && document.getElementById('connect-save-location').textContent === ${JSON.stringify(fixedWorkspace.path)} && !document.getElementById('connect-and-save').disabled`));
+      assert.equal(await ui.evaluate("document.getElementById('library-dialog').open"), false);
+      await ui.click("#connect-and-save");
+      await until("Studio folder rejected", () => ui.evaluate("document.getElementById('connect-save-status').textContent.includes('contains the Studio app')"));
       assert.deepEqual(await ui.evaluate(`(async () => {
         const names = [];
         for await (const name of studioFolder.keys()) names.push(name);
@@ -493,12 +547,12 @@ async function main() {
         await writer.close();
         window.showDirectoryPicker = async () => documents;
       })()`);
-      await ui.click("#choose-folder");
-      await until("first working-folder save", () => ui.evaluate("document.getElementById('folder-status').textContent.startsWith('Saved a calendar copy')"));
+      await ui.click("#connect-and-save");
+      await until("first working-folder save", () => ui.evaluate("document.getElementById('folder-status').textContent === 'Saved a version in Calendar Files.'"));
       await ui.reload();
       await ui.evaluate("window.showDirectoryPicker = async () => { throw new Error('Should reuse the saved permission'); }");
       await ui.click("#save-file");
-      await until("second working-folder save", () => ui.evaluate("document.getElementById('folder-status').textContent.startsWith('Saved a calendar copy')"));
+      await until("second working-folder save", () => ui.evaluate("document.getElementById('folder-status').textContent === 'Saved a version in Calendar Files.'"));
       const written = await ui.evaluate(`(async () => {
         const { folder } = await CalendarLibrary.open();
         const { directory } = folder;
@@ -515,10 +569,42 @@ async function main() {
       await ui.click("#open-file");
       await until("both on-disk copies listed", () => ui.evaluate("document.querySelectorAll('#calendar-files button').length === 2"));
       assert.equal(await ui.evaluate("document.getElementById('choose-folder').hidden"), true);
+      assert.equal(await ui.evaluate("document.getElementById('workspace-location').textContent"), `Local folder · ${fixedWorkspace.path}`);
+      assert.equal(await ui.evaluate("document.getElementById('file-options').open"), false);
       await ui.click("#calendar-files button");
       await until("editable copy opened", () => ui.evaluate(`document.getElementById('documents').options.length === ${starters.length + 1}`));
       assert.equal(await ui.evaluate("document.getElementById('library-dialog').open"), false);
-      console.log("PASS — fixed workspace, one-time connection, live folder list, two versioned writes, and open-as-copy");
+      await ui.evaluate(`(async () => {
+        const root = await navigator.storage.getDirectory();
+        const outside = await root.getDirectoryHandle('Another folder', { create: true });
+        const file = await outside.getFileHandle('Calendar saved elsewhere.calendar', { create: true });
+        window.showSaveFilePicker = async options => {
+          window.suggestedCalendarName = options.suggestedName;
+          return file;
+        };
+        window.readOutsideCopy = async () => (await file.getFile()).text();
+      })()`);
+      await ui.click("#open-file");
+      await until("history ready", () => ui.evaluate("!document.getElementById('save-elsewhere').disabled"));
+      await ui.click("#file-options summary");
+      await ui.click("#save-elsewhere");
+      await until("save as completed", () => ui.evaluate("document.getElementById('folder-status').textContent === 'Saved a copy as Calendar saved elsewhere.calendar.'"));
+      assert.match(await ui.evaluate("window.suggestedCalendarName"), /\.calendar$/);
+      assert.equal(model.readCalendar(await ui.evaluate("window.readOutsideCopy()")).notes["2026-11-26"].text, "Thanksgiving");
+      await ui.click("#open-file");
+      await until("save as did not add a history entry", () => ui.evaluate("document.querySelectorAll('#calendar-files button').length === 2"));
+      await ui.click("#library-dialog [data-close]");
+      await ui.evaluate(`(async () => {
+        const { folder } = await CalendarLibrary.open();
+        const mark = await folder.directory.getFileHandle('.calendar-studio-folder');
+        const writer = await mark.createWritable();
+        await writer.write('No longer the connected folder');
+        await writer.close();
+      })()`);
+      await ui.click("#save-file");
+      await until("stale folder routes to connect", () => ui.evaluate("document.getElementById('connect-save-dialog').open"));
+      await ui.click("#connect-save-dialog [data-close]");
+      console.log("PASS — local folder, version history, open as draft, and Save As to another folder");
     }, { managedFiles: true });
   } finally {
     const owned = await fs.realpath(directory);

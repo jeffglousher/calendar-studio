@@ -3,6 +3,7 @@ globalThis.CalendarFiles = (() => {
   const folderName = "Calendar Files";
   const folderMarker = ".calendar-studio-folder";
   const displayDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
+  class FolderMismatchError extends Error {}
 
   async function checkForStudio(directory) {
     try {
@@ -10,7 +11,7 @@ globalThis.CalendarFiles = (() => {
       const header = await index.slice(0, 32 * 1024).text();
       const isStudio = header.includes('name="calendar-studio-app"') ||
         (header.includes("<title>Calendar Studio</title>") && header.includes('id="workspace"'));
-      if (isStudio) throw new Error("That folder contains the Studio app. Choose a separate location, such as Documents.");
+      if (isStudio) throw new FolderMismatchError("That folder contains the Studio app. Choose a separate location, such as Documents.");
     } catch (error) {
       if (error.name !== "NotFoundError" && error.name !== "TypeMismatchError") throw error;
     }
@@ -24,7 +25,7 @@ globalThis.CalendarFiles = (() => {
       throw error;
     });
     if (!marker || (await (await marker.getFile()).text()).trim() !== fixed.id) {
-      throw new Error(`Connect the Calendar Files folder at ${fixed.path}.`);
+      throw new FolderMismatchError(`Connect the Calendar Files folder at ${fixed.path}.`);
     }
   }
 
@@ -51,23 +52,27 @@ globalThis.CalendarFiles = (() => {
   async function writeRelease(directory, release, fixed) {
     const mode = { mode: "readwrite" };
     if (await directory.queryPermission(mode) !== "granted" && await directory.requestPermission(mode) !== "granted") {
-      throw new Error("Folder access was declined. Open Library to reconnect Calendar Files.");
+      throw new Error("Folder access was declined. Open Calendar history to reconnect your local folder.");
     }
     await confirmFolder(directory, fixed);
     const filename = release.filename.replace(/\.calendar$/, `-${crypto.randomUUID().slice(0, 8)}.calendar`);
     const handle = await directory.getFileHandle(filename, { create: true });
     try {
-      const writer = await handle.createWritable();
-      try {
-        await writer.write(release.contents);
-        await writer.close();
-      } catch (error) {
-        await writer.abort().catch(() => {});
-        throw error;
-      }
+      await writeFile(handle, release.contents);
     } catch (error) {
       const file = await handle.getFile().catch(() => null);
       if (file?.size === 0) await directory.removeEntry(filename).catch(() => {});
+      throw error;
+    }
+  }
+
+  async function writeFile(handle, contents) {
+    const writer = await handle.createWritable();
+    try {
+      await writer.write(contents);
+      await writer.close();
+    } catch (error) {
+      await writer.abort().catch(() => {});
       throw error;
     }
   }
@@ -95,22 +100,35 @@ globalThis.CalendarFiles = (() => {
     const folderButton = byId("choose-folder");
     const openButton = byId("open-file");
     const saveButton = byId("save-file");
-    const importButton = byId("import-file");
-    const downloadButton = byId("download-copy");
+    const openOtherButton = byId("open-other-file");
+    const saveElsewhereButton = byId("save-elsewhere");
+    const fileOptions = byId("file-options");
     const input = byId("file-input");
     const status = byId("folder-status");
     const dialog = byId("library-dialog");
     const libraryStatus = byId("library-status");
+    const connectDialog = byId("connect-save-dialog");
+    const connectButton = byId("connect-and-save");
+    const connectStatus = byId("connect-save-status");
     const files = byId("calendar-files");
+    const location = byId("workspace-location");
     const fixed = CalendarWindowsWorkspace;
     const canPickFolder = typeof window.showDirectoryPicker === "function";
     const remembered = canPickFolder ? library?.folder : undefined;
     let workspace = !fixed || remembered?.folderId === fixed.id ? remembered : undefined;
     let pendingRelease;
     let busy = false;
+    const actionButtons = [folderButton, openButton, saveButton, openOtherButton, saveElsewhereButton, connectButton];
+
+    function displayLocation() {
+      const path = fixed?.path || workspace?.label;
+      byId("library-location").textContent = path || "";
+      location.hidden = !path;
+      location.textContent = path ? `Local folder · ${path}` : "";
+    }
 
     function show(message, error = false) {
-      const target = dialog.open ? libraryStatus : status;
+      const target = connectDialog.open ? connectStatus : dialog.open ? libraryStatus : status;
       target.textContent = message;
       target.dataset.error = String(error);
     }
@@ -121,6 +139,7 @@ globalThis.CalendarFiles = (() => {
         return;
       }
       workspace = await pickFolder(fixed);
+      displayLocation();
       const remembered = library && await library.setFolder(workspace).then(() => true, () => false);
       if (!remembered) show("Calendar Files is connected for this session.");
     }
@@ -128,7 +147,7 @@ globalThis.CalendarFiles = (() => {
     async function run(action) {
       if (busy) return;
       busy = true;
-      for (const button of [folderButton, openButton, saveButton, importButton, downloadButton]) button.disabled = true;
+      for (const button of actionButtons) button.disabled = true;
       try {
         await action();
       } catch (error) {
@@ -136,26 +155,27 @@ globalThis.CalendarFiles = (() => {
         else if (error.name !== "AbortError") show(error.message, true);
       } finally {
         busy = false;
-        for (const button of [folderButton, openButton, saveButton, importButton, downloadButton]) button.disabled = false;
+        for (const button of actionButtons) button.disabled = false;
       }
     }
 
     async function loadFile(file) {
       addCalendar(CalendarModel.readCalendar(await file.text()));
       dialog.close();
-      show(`Opened an editable copy of ${file.name}`);
+      show(`Opened as a draft · ${releaseLabel(file.name).title}`);
     }
 
     async function showFiles() {
-      byId("library-location").textContent = fixed?.path || workspace?.label || "Documents / Calendar Files";
+      displayLocation();
       files.replaceChildren();
       folderButton.hidden = !canPickFolder;
+      folderButton.textContent = fixed ? "Connect Calendar Files" : "Choose calendar folder…";
       if (!canPickFolder) {
-        show("This browser saves copies to Downloads. Use Import file to reopen a saved calendar.");
+        show("Folder access is unavailable in this browser. Use Open another file to browse for a saved version.");
         return;
       }
       if (!workspace || await workspace.directory.queryPermission({ mode: "read" }) !== "granted") {
-        show("Connect this folder once to see and save copies here.");
+        show(fixed ? "Allow folder access to see and save your files here." : "Choose where to keep your calendar files.");
         return;
       }
 
@@ -165,7 +185,7 @@ globalThis.CalendarFiles = (() => {
         workspace = undefined;
         throw error;
       }
-      folderButton.hidden = true;
+      folderButton.hidden = await workspace.directory.queryPermission({ mode: "readwrite" }) === "granted";
       const entries = [];
       for await (const handle of workspace.directory.values()) {
         if (handle.kind === "file" && /\.calendar$/i.test(handle.name)) entries.push({ handle, ...releaseLabel(handle.name) });
@@ -189,32 +209,53 @@ globalThis.CalendarFiles = (() => {
         row.append(button);
         files.append(row);
       }
-      show(entries.length ? "" : "No saved copies yet. Use Save copy to add one.");
+      show(entries.length ? "" : "No saved versions yet. Select Save version to keep your first one.");
     }
 
-    openButton.addEventListener("click", () => {
+    function openHistory() {
+      fileOptions.open = !canPickFolder;
       dialog.showModal();
+    }
+
+    displayLocation();
+    openButton.addEventListener("click", () => {
+      openHistory();
       run(showFiles);
     });
-    dialog.addEventListener("close", () => { pendingRelease = undefined; });
+    connectDialog.addEventListener("close", () => { pendingRelease = undefined; });
     folderButton.addEventListener("click", () => run(async () => {
       await chooseWorkspace();
-      if (pendingRelease) {
-        await writeRelease(workspace.directory, pendingRelease, fixed);
-        dialog.close();
-        show(`Saved a calendar copy in ${workspace.label}`);
-        return;
-      }
       await showFiles();
     }));
-    importButton.addEventListener("click", () => input.click());
-    downloadButton.addEventListener("click", () => {
-      if (current()) {
-        download(pendingRelease || CalendarModel.writeCalendar(current()));
-        dialog.close();
-        show("Downloaded a calendar copy.");
+    connectButton.addEventListener("click", () => run(async () => {
+      const release = pendingRelease;
+      if (!release) return;
+      await chooseWorkspace();
+      await writeRelease(workspace.directory, release, fixed);
+      connectDialog.close();
+      show(`Saved a version in ${workspace.label}.`);
+    }));
+    openOtherButton.addEventListener("click", () => input.click());
+    saveElsewhereButton.addEventListener("click", () => run(async () => {
+      if (!current()) return;
+      const release = CalendarModel.writeCalendar(current());
+      let handle;
+      if (typeof window.showSaveFilePicker === "function") {
+        try {
+          handle = await window.showSaveFilePicker({
+            suggestedName: release.filename,
+            types: [{ description: "Calendar Studio file", accept: { "application/json": [".calendar"] } }],
+            excludeAcceptAllOption: true,
+          });
+        } catch (error) {
+          if (error.name !== "SecurityError") throw error;
+        }
       }
-    });
+      if (handle) await writeFile(handle, release.contents);
+      else download(release);
+      dialog.close();
+      show(handle ? `Saved a copy as ${handle.name}.` : "Saved a copy through your browser. Check Downloads.");
+    }));
 
     input.addEventListener("change", () => {
       const file = input.files[0];
@@ -222,20 +263,24 @@ globalThis.CalendarFiles = (() => {
       if (file) run(() => loadFile(file));
     });
 
+    function askToConnect(release) {
+      pendingRelease = release;
+      byId("connect-save-location").textContent = fixed.path;
+      connectDialog.showModal();
+      show("Allow access to this local folder to save your version.");
+    }
+
     saveButton.addEventListener("click", () => run(async () => {
       const calendar = current();
       if (!calendar) return;
       const release = CalendarModel.writeCalendar(calendar);
       if (!canPickFolder) {
         download(release);
-        show("Downloaded a calendar copy.");
+        show("Saved a version through your browser. Check Downloads.");
         return;
       }
       if (fixed && !workspace) {
-        pendingRelease = release;
-        dialog.showModal();
-        await showFiles();
-        show("Connect Calendar Files once to save this copy there.");
+        askToConnect(release);
         return;
       }
       if (!workspace) {
@@ -244,12 +289,21 @@ globalThis.CalendarFiles = (() => {
         } catch (error) {
           if (error.name !== "SecurityError") throw error;
           download(release);
-          show("Folder access is unavailable. Move the downloaded copy to your calendar folder.");
+          show("Folder access is unavailable. The version was saved through your browser. Check Downloads.");
           return;
         }
       }
-      await writeRelease(workspace.directory, release, fixed);
-      show(`Saved a calendar copy in ${workspace.label}`);
+      try {
+        await writeRelease(workspace.directory, release, fixed);
+      } catch (error) {
+        if (!(error instanceof FolderMismatchError)) throw error;
+        workspace = undefined;
+        displayLocation();
+        if (!fixed) throw error;
+        askToConnect(release);
+        return;
+      }
+      show(`Saved a version in ${workspace.label}.`);
     }));
   }
 

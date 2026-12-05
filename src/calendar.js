@@ -136,7 +136,7 @@ globalThis.CalendarModel = (() => {
       name: typeof value.name === "string" ? value.name.slice(0, 60) : "",
       weekStart: value.weekStart, notes, objects, scheme: Object.hasOwn(schemes, value.scheme) ? value.scheme : "default",
     };
-    if (calendar.scheme === "custom") {
+    if (value.colors && typeof value.colors === "object") {
       calendar.colors = Object.fromEntries(Object.keys(colorFields).flatMap(key => {
         const color = value.colors?.[key];
         return typeof color === "string" && /^#[\da-f]{6}$/i.test(color) ? [[key, color]] : [];
@@ -148,7 +148,7 @@ globalThis.CalendarModel = (() => {
   function readCalendar(contents) {
     const payload = JSON.parse(contents);
     if (payload?.format !== "calendar-studio" || payload.version !== 1) {
-      throw new Error("Choose a Calendar Studio file saved with Save file.");
+      throw new Error("Choose a .calendar file saved by Calendar Studio.");
     }
     const calendar = normalizeCalendar(payload.calendar);
     if (typeof payload.savedAt === "string") {
