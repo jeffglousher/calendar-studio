@@ -8,31 +8,31 @@ Run [Install-CalendarStudio.ps1](Install-CalendarStudio.ps1) from the extracted 
 
 ## Keep the app and your calendars separate
 
-Click **Calendar folder** and choose a location outside the extracted Studio folder, such as Documents. Studio creates a **Calendar Files** folder there with a **Photos** folder for original pictures. You can also select an existing **Calendar Files** folder. Studio remembers the choice in your browser profile.
+The Windows installer sets the work folder to `Documents\Calendar Files` under your Windows user folder. It puts the sample calendars and a **Photos** folder there. **Library** lists working drafts and saved copies in one place. Use **Connect Calendar Files** once to let Chrome or Edge access the displayed folder. The browser remembers the connection.
 
-- **Save file** creates a new timestamped `.calendar` copy in **Calendar Files**. On the first save, Studio asks where to create that folder.
-- **Open file** starts in **Calendar Files** and opens a separate editable copy. To use an older saved calendar, browse to its file and open it here.
+- **Save copy** creates a new timestamped `.calendar` file in **Calendar Files**. Use **Download copy** in Library to export through your browser.
+- Click a saved copy in **Library** to open it as an editable draft. Use **Import file** for older files stored elsewhere.
 - **Photo** opens a regular file picker. Keep original pictures in **Calendar Files / Photos** so you can find them again. Each saved calendar also contains copies of the pictures used on its page.
 
-If your browser does not support folder selection, **Save file** uses its normal download location. Move those downloads to your separate calendar folder before organizing them in Git.
+The portable HTML copy lets you connect a separate working folder from Library. If your browser does not support folder access, **Save copy** uses its normal download location.
 
 ## Make a calendar
 
-1. Pick December 2026 or one of the November 2026 examples under **Open calendar**. The **Theme** controls the arrangement and decorations. Under **Color scheme**, pick a palette. Use **Page colors** to adjust the text, year, grid lines, weekday row, or highlighted notes individually.
+1. Pick December 2026 or one of the November 2026 examples in **Library**. Enter **Name on page** to print a large name above the month and year. Pick a **Theme** for the arrangement and decorations. Open **More page options** for the week start, palette and individual page colors.
 2. Click a date to type a note. Clear the text and save to remove it. Use **Highlight this note** for special days. Each date box shows up to two or three lines, depending on the number of weeks. You can reopen a date to see its full note.
-3. Use **Photo**, **Sticker**, or **Text** to add something. Drag it on the sheet, or select it and use the arrow keys. Use **Size**, **Rotate**, **Bring front**, and **Send back** in the sidebar to arrange it. Photos are reduced to a maximum of 1,200 pixels on the long edge for portable saves.
+3. Use **Photo**, **Sticker**, or **Text** to add something. Click an item on the page to resize, rotate, or remove it. Drag it or use the arrow keys to move it. Expand **Layers** to select overlapping items or change their stacking order. Photos are reduced to a maximum of 1,200 pixels on the long edge for portable saves.
 4. Use **New calendar** to start another month. Select **Reuse the open calendar’s layout, colors, and page items** to carry the arrangement, palette, photos, text, and week start forward with empty date boxes. Select a different theme on an open calendar to swap the preset decorations while keeping its notes and items you added or edited.
 5. Use **Print / PDF** to print one landscape US Letter sheet or select **Save as PDF** in the print dialog. If the browser adds its own headers and footers, turn them off in the print dialog.
 
 ## Keep old releases
 
-Use **Save file** any time you want to keep a draft or a final release. Each download is a timestamped `.calendar` file with that calendar’s notes, layout, colors, and photos. The filename uses UTC. Use **Open file** to reopen any release as its own editable calendar. The calendar picker shows the saved time in your local time zone for imported releases.
+Use **Save copy** any time you want to keep a draft or a final version. Each `.calendar` file keeps that calendar’s notes, layout, colors, and photos. The filename uses UTC. The Library shows the saved time in your local time zone.
 
 Autosave keeps the current library in this browser profile. If two tabs edit the same calendar at once, the browser saves the stale tab’s changes as a recovered copy. Reload to see both versions in **Open calendar**.
 
 To keep working files in Git, use a separate repository in **Calendar Files**. Commit the `.calendar` releases and originals you want to keep. The public Studio repository contains the app, its artwork, and examples. Use a private repository for calendars or originals you want to keep private.
 
-You can try **Open file** with the [December Christmas example](examples/December-2026-Christmas_2026-12-05_16-10-32-548Z.calendar) or the [November Woodland example](examples/November-2026-Woodland_2026-12-05_15-50-20-072Z.calendar).
+You can try **Import file** with the [December Christmas example](examples/December-2026-Christmas_2026-12-05_16-10-32-548Z.calendar) or the [November Woodland example](examples/November-2026-Woodland_2026-12-05_15-50-20-072Z.calendar).
 
 ## Verify locally
 

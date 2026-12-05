@@ -86,10 +86,20 @@
     if (!selected()) selectedId = "";
     const item = selected();
     byId("selection").hidden = !items.length;
-    byId("layers").replaceChildren(new Option("Choose an item", ""), ...items.slice().reverse().map(layer => new Option(itemLabel(layer), layer.id)));
-    byId("layers").value = selectedId;
+    const rows = items.slice().reverse().map(layer => {
+      const row = element("li");
+      const button = element("button", "layer-item", itemLabel(layer));
+      button.type = "button";
+      button.dataset.layerId = layer.id;
+      button.setAttribute("aria-pressed", String(layer.id === selectedId));
+      row.append(button);
+      return row;
+    });
+    byId("layers").replaceChildren(...rows);
+    byId("layer-order").hidden = !item;
     byId("object-controls").hidden = !item;
     if (!item) return;
+    byId("selected-item").textContent = itemLabel(item);
     byId("size").value = item.size;
     byId("rotation").value = item.rotation;
     byId("size-value").value = `${Math.round(item.size)}%`;
@@ -237,7 +247,10 @@
     byId("page-colors").append(label);
   }
 
-  byId("documents").addEventListener("change", event => activate(calendars.find(calendar => calendar.id === event.target.value)));
+  byId("documents").addEventListener("change", event => {
+    activate(calendars.find(calendar => calendar.id === event.target.value));
+    byId("library-dialog").close();
+  });
   byId("month").addEventListener("change", event => commit(calendar => { calendar.month = Number(event.target.value); }));
   byId("year").addEventListener("change", event => {
     const input = event.target;
@@ -360,7 +373,13 @@
     }
   });
 
-  byId("layers").addEventListener("change", event => selectItem(event.target.value));
+  byId("layers").addEventListener("click", event => {
+    const layer = event.target.closest("[data-layer-id]");
+    if (!layer) return;
+    const id = layer.dataset.layerId;
+    selectItem(id);
+    byId("layers").querySelector(`[data-layer-id="${CSS.escape(id)}"]`)?.focus();
+  });
   byId("object-text").addEventListener("change", event => {
     const text = event.target.value.trim();
     if (text) editObject({ text });

@@ -1,6 +1,8 @@
 /* Keep editable releases in a user-picked data folder, separate from the app files. */
 globalThis.CalendarFiles = (() => {
   const folderName = "Calendar Files";
+  const folderMarker = ".calendar-studio-folder";
+  const displayDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
 
   async function checkForStudio(directory) {
     try {
@@ -14,22 +16,44 @@ globalThis.CalendarFiles = (() => {
     }
   }
 
-  async function pickFolder() {
+  async function confirmFolder(directory, fixed) {
+    await checkForStudio(directory);
+    if (!fixed) return;
+    const marker = await directory.getFileHandle(folderMarker).catch(error => {
+      if (error.name === "NotFoundError" || error.name === "TypeMismatchError") return null;
+      throw error;
+    });
+    if (!marker || (await (await marker.getFile()).text()).trim() !== fixed.id) {
+      throw new Error(`Connect the Calendar Files folder at ${fixed.path}.`);
+    }
+  }
+
+  async function pickFolder(fixed) {
     const location = await window.showDirectoryPicker({ id: "calendar-studio-workspace", mode: "readwrite", startIn: "documents" });
     await checkForStudio(location);
     const existingWorkspace = location.name === folderName;
-    const directory = existingWorkspace ? location : await location.getDirectoryHandle(folderName, { create: true });
-    if (!existingWorkspace) await checkForStudio(directory);
+    let directory = location;
+    if (!existingWorkspace) {
+      try {
+        directory = await location.getDirectoryHandle(folderName, { create: !fixed });
+      } catch (error) {
+        if (fixed && (error.name === "NotFoundError" || error.name === "TypeMismatchError")) {
+          throw new Error(`Connect the Calendar Files folder at ${fixed.path}.`);
+        }
+        throw error;
+      }
+    }
+    await confirmFolder(directory, fixed);
     await directory.getDirectoryHandle("Photos", { create: true });
-    return { directory, label: existingWorkspace ? folderName : `${location.name} / ${folderName}` };
+    return { directory, folderId: fixed?.id, label: fixed || existingWorkspace ? folderName : `${location.name} / ${folderName}` };
   }
 
-  async function writeRelease(directory, release) {
+  async function writeRelease(directory, release, fixed) {
     const mode = { mode: "readwrite" };
     if (await directory.queryPermission(mode) !== "granted" && await directory.requestPermission(mode) !== "granted") {
-      throw new Error("Folder access was declined. Choose Calendar folder to select a writable location.");
+      throw new Error("Folder access was declined. Open Library to reconnect Calendar Files.");
     }
-    await checkForStudio(directory);
+    await confirmFolder(directory, fixed);
     const filename = release.filename.replace(/\.calendar$/, `-${crypto.randomUUID().slice(0, 8)}.calendar`);
     const handle = await directory.getFileHandle(filename, { create: true });
     try {
@@ -58,32 +82,53 @@ globalThis.CalendarFiles = (() => {
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
+  function releaseLabel(filename) {
+    const stem = filename.replace(/\.calendar$/i, "");
+    const timestamp = stem.match(/_(\d{4}-\d\d-\d\d)_(\d\d)-(\d\d)-(\d\d)-(\d{3})Z(?:-[\da-f]+)?$/i);
+    if (!timestamp) return { title: stem, time: 0 };
+    const time = Date.parse(`${timestamp[1]}T${timestamp[2]}:${timestamp[3]}:${timestamp[4]}.${timestamp[5]}Z`);
+    return { title: stem.slice(0, timestamp.index).replaceAll("-", " "), time: Number.isFinite(time) ? time : 0 };
+  }
+
   function connect({ library, current, addCalendar }) {
     const byId = id => document.getElementById(id);
     const folderButton = byId("choose-folder");
     const openButton = byId("open-file");
     const saveButton = byId("save-file");
+    const importButton = byId("import-file");
+    const downloadButton = byId("download-copy");
     const input = byId("file-input");
     const status = byId("folder-status");
+    const dialog = byId("library-dialog");
+    const libraryStatus = byId("library-status");
+    const files = byId("calendar-files");
+    const fixed = CalendarWindowsWorkspace;
     const canPickFolder = typeof window.showDirectoryPicker === "function";
-    let workspace = canPickFolder ? library?.folder : undefined;
+    const remembered = canPickFolder ? library?.folder : undefined;
+    let workspace = !fixed || remembered?.folderId === fixed.id ? remembered : undefined;
+    let pendingRelease;
     let busy = false;
 
     function show(message, error = false) {
-      status.textContent = message;
-      status.dataset.error = String(error);
+      const target = dialog.open ? libraryStatus : status;
+      target.textContent = message;
+      target.dataset.error = String(error);
     }
 
     async function chooseWorkspace() {
-      workspace = await pickFolder();
+      if (workspace && await workspace.directory.requestPermission({ mode: "readwrite" }) === "granted") {
+        await confirmFolder(workspace.directory, fixed);
+        return;
+      }
+      workspace = await pickFolder(fixed);
       const remembered = library && await library.setFolder(workspace).then(() => true, () => false);
-      show(`Calendar files · ${workspace.label}${remembered ? "" : " (this session)"}`);
+      if (!remembered) show("Calendar Files is connected for this session.");
     }
 
     async function run(action) {
       if (busy) return;
       busy = true;
-      for (const button of [folderButton, openButton, saveButton]) button.disabled = true;
+      for (const button of [folderButton, openButton, saveButton, importButton, downloadButton]) button.disabled = true;
       try {
         await action();
       } catch (error) {
@@ -91,33 +136,84 @@ globalThis.CalendarFiles = (() => {
         else if (error.name !== "AbortError") show(error.message, true);
       } finally {
         busy = false;
-        for (const button of [folderButton, openButton, saveButton]) button.disabled = false;
+        for (const button of [folderButton, openButton, saveButton, importButton, downloadButton]) button.disabled = false;
       }
     }
 
     async function loadFile(file) {
       addCalendar(CalendarModel.readCalendar(await file.text()));
+      dialog.close();
       show(`Opened an editable copy of ${file.name}`);
     }
 
-    folderButton.hidden = !canPickFolder;
-    if (workspace) show(`Calendar files · ${workspace.label}`);
-    else if (canPickFolder) show("Choose a separate folder for your calendar files.");
-    else show("Saved copies use your browser’s download location.");
-    folderButton.addEventListener("click", () => run(chooseWorkspace));
-
-    openButton.addEventListener("click", () => {
-      if (!workspace || typeof window.showOpenFilePicker !== "function") {
-        input.click();
+    async function showFiles() {
+      byId("library-location").textContent = fixed?.path || workspace?.label || "Documents / Calendar Files";
+      files.replaceChildren();
+      folderButton.hidden = !canPickFolder;
+      if (!canPickFolder) {
+        show("This browser saves copies to Downloads. Use Import file to reopen a saved calendar.");
         return;
       }
-      run(async () => {
-        const [handle] = await window.showOpenFilePicker({
-          startIn: workspace.directory,
-          types: [{ description: "Calendar Studio files", accept: { "application/json": [".calendar", ".json"] } }],
-        });
-        await loadFile(await handle.getFile());
-      });
+      if (!workspace || await workspace.directory.queryPermission({ mode: "read" }) !== "granted") {
+        show("Connect this folder once to see and save copies here.");
+        return;
+      }
+
+      try {
+        await confirmFolder(workspace.directory, fixed);
+      } catch (error) {
+        workspace = undefined;
+        throw error;
+      }
+      folderButton.hidden = true;
+      const entries = [];
+      for await (const handle of workspace.directory.values()) {
+        if (handle.kind === "file" && /\.calendar$/i.test(handle.name)) entries.push({ handle, ...releaseLabel(handle.name) });
+      }
+      entries.sort((left, right) => right.time - left.time || left.title.localeCompare(right.title));
+      for (const entry of entries) {
+        const row = document.createElement("li");
+        const button = document.createElement("button");
+        const title = document.createElement("span");
+        button.type = "button";
+        button.className = "button";
+        button.title = entry.handle.name;
+        title.textContent = entry.title;
+        button.append(title);
+        if (entry.time) {
+          const time = document.createElement("small");
+          time.textContent = displayDate.format(entry.time);
+          button.append(time);
+        }
+        button.addEventListener("click", () => run(async () => loadFile(await entry.handle.getFile())));
+        row.append(button);
+        files.append(row);
+      }
+      show(entries.length ? "" : "No saved copies yet. Use Save copy to add one.");
+    }
+
+    openButton.addEventListener("click", () => {
+      dialog.showModal();
+      run(showFiles);
+    });
+    dialog.addEventListener("close", () => { pendingRelease = undefined; });
+    folderButton.addEventListener("click", () => run(async () => {
+      await chooseWorkspace();
+      if (pendingRelease) {
+        await writeRelease(workspace.directory, pendingRelease, fixed);
+        dialog.close();
+        show(`Saved a calendar copy in ${workspace.label}`);
+        return;
+      }
+      await showFiles();
+    }));
+    importButton.addEventListener("click", () => input.click());
+    downloadButton.addEventListener("click", () => {
+      if (current()) {
+        download(pendingRelease || CalendarModel.writeCalendar(current()));
+        dialog.close();
+        show("Downloaded a calendar copy.");
+      }
     });
 
     input.addEventListener("change", () => {
@@ -132,6 +228,14 @@ globalThis.CalendarFiles = (() => {
       const release = CalendarModel.writeCalendar(calendar);
       if (!canPickFolder) {
         download(release);
+        show("Downloaded a calendar copy.");
+        return;
+      }
+      if (fixed && !workspace) {
+        pendingRelease = release;
+        dialog.showModal();
+        await showFiles();
+        show("Connect Calendar Files once to save this copy there.");
         return;
       }
       if (!workspace) {
@@ -144,7 +248,7 @@ globalThis.CalendarFiles = (() => {
           return;
         }
       }
-      await writeRelease(workspace.directory, release);
+      await writeRelease(workspace.directory, release, fixed);
       show(`Saved a calendar copy in ${workspace.label}`);
     }));
   }

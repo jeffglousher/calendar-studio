@@ -31,10 +31,16 @@ globalThis.CalendarView = (() => {
   }
 
   function headingFor(calendar) {
-    const heading = element("div", "calendar-heading");
+    const heading = element("div", calendar.name ? "calendar-heading has-name" : "calendar-heading");
     const title = element("h2", "paper-title", `${model.months[calendar.month]} `);
     title.append(element("span", "", calendar.year));
-    heading.append(element("div", "page-name", calendar.name), title);
+    const name = element("div", "page-name", calendar.name);
+    if (calendar.name) {
+      const length = calendar.name.length;
+      const size = length <= 12 ? 4.8 : Math.min(3, 128 / length);
+      name.style.setProperty("--name-size", `${size}cqw`);
+    }
+    heading.append(name, title);
     return heading;
   }
 

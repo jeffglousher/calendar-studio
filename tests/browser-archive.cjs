@@ -16,6 +16,7 @@ const url = pathToFileURL(path.join(root, "index.html")).href;
 const picture = path.join(root, "assets", "pumpkin.png");
 const runFile = promisify(execFile);
 const managedOrigin = "https://calendar-studio.test";
+const fixedWorkspace = { id: "84685c65-8eaf-409b-83e6-4154624a8e49", path: "C:\\Test Documents\\Calendar Files" };
 const browserPath = [
   process.env.CALENDAR_BROWSER_PATH,
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -128,6 +129,7 @@ async function withBrowser(directory, phase, check, { fragment = "", managedFile
     const pickerSetup = blockedFolder ? `window.showDirectoryPicker = async () => { throw new DOMException('Test permission block', 'SecurityError'); };` : "window.showDirectoryPicker = undefined;";
     await send("Page.addScriptToEvaluateOnNewDocument", { source: `
       ${managedFiles ? "" : pickerSetup}
+      ${managedFiles ? `Object.defineProperty(window, 'CalendarWindowsWorkspace', { value: ${JSON.stringify(fixedWorkspace)} });` : ""}
       document.addEventListener('DOMContentLoaded', () => {
         const loading = document.getElementById('loading-screen');
         window.loaderAtStartup = {
@@ -265,8 +267,36 @@ async function main() {
       assert.equal(await ui.evaluate("document.querySelector('#scheme').value"), "custom");
       await ui.click("#undo");
       assert.equal(await ui.evaluate(gridColor), "#82a7be");
+      await ui.fill("#name", "Rosie", true);
+      await ui.send("Emulation.setEmulatedMedia", { media: "print" });
+      const heading = await ui.evaluate(`(() => {
+        const name = document.querySelector('.page-name');
+        const month = document.querySelector('.paper-title');
+        const grid = document.querySelector('.calendar');
+        return { name: name.textContent, month: month.textContent,
+          nameSize: parseFloat(getComputedStyle(name).fontSize), dateSize: parseFloat(getComputedStyle(month).fontSize),
+          stacked: name.getBoundingClientRect().bottom <= month.getBoundingClientRect().top && month.getBoundingClientRect().bottom < grid.getBoundingClientRect().top };
+      })()`);
+      assert.equal(heading.name, "Rosie");
+      assert.equal(heading.month, "December 2026");
+      assert.ok(heading.nameSize > heading.dateSize && heading.stacked, JSON.stringify(heading));
+      await ui.fill("#name", "Rosie, Abe, and the whole family celebrating together", true);
+      const longHeading = await ui.evaluate(`(() => {
+        const name = document.querySelector('.page-name');
+        const date = document.querySelector('.paper-title');
+        const grid = document.querySelector('.calendar');
+        return { textHeight: name.scrollHeight, boxHeight: name.clientHeight,
+          dateBottom: date.getBoundingClientRect().bottom, gridTop: grid.getBoundingClientRect().top };
+      })()`);
+      assert.ok(longHeading.textHeight <= longHeading.boxHeight + 1 && longHeading.dateBottom < longHeading.gridTop, JSON.stringify(longHeading));
+      await ui.send("Emulation.setEmulatedMedia", { media: "screen" });
       const sticker = await ui.evaluate("document.querySelector('#calendar-objects .page-object').dataset.id");
       await ui.click(`[data-id="${sticker}"]`);
+      assert.equal(await ui.evaluate("document.getElementById('layers-panel').open"), false);
+      assert.equal(await ui.evaluate("document.getElementById('object-controls').hidden"), false);
+      await ui.click("#layers-panel summary");
+      assert.ok(await ui.evaluate("Boolean(document.querySelector('#layers button[aria-pressed=true]'))"));
+      console.log("PASS — larger printed name, room for long names, direct object selection, and collapsed Layers");
       await ui.click("#raise");
       await ui.click('[data-theme="plain"]');
       assert.ok(await ui.evaluate(`document.querySelector('#calendar-objects [data-id="${sticker}"]')`));
@@ -443,19 +473,30 @@ async function main() {
         await writer.close();
         window.showDirectoryPicker = async () => studioFolder;
       })()`);
+      await ui.click("#save-file");
+      await until("fixed folder location shown", () => ui.evaluate(`document.getElementById('library-location').textContent === ${JSON.stringify(fixedWorkspace.path)} && !document.getElementById('choose-folder').disabled`));
       await ui.click("#choose-folder");
-      await until("Studio folder rejected", () => ui.evaluate("document.getElementById('folder-status').textContent.includes('contains the Studio app')"));
+      await until("Studio folder rejected", () => ui.evaluate("document.getElementById('library-status').textContent.includes('contains the Studio app')"));
       assert.deepEqual(await ui.evaluate(`(async () => {
         const names = [];
         for await (const name of studioFolder.keys()) names.push(name);
         return names;
       })()`), ["index.html"]);
 
-      await ui.evaluate(`window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Documents test', { create: true })`);
-      await ui.click("#save-file");
+      await ui.evaluate(`(async () => {
+        const root = await navigator.storage.getDirectory();
+        const documents = await root.getDirectoryHandle('Documents test', { create: true });
+        const working = await documents.getDirectoryHandle('Calendar Files', { create: true });
+        const mark = await working.getFileHandle('.calendar-studio-folder', { create: true });
+        const writer = await mark.createWritable();
+        await writer.write(${JSON.stringify(fixedWorkspace.id)});
+        await writer.close();
+        window.showDirectoryPicker = async () => documents;
+      })()`);
+      await ui.click("#choose-folder");
       await until("first working-folder save", () => ui.evaluate("document.getElementById('folder-status').textContent.startsWith('Saved a calendar copy')"));
       await ui.reload();
-      assert.equal(await ui.evaluate("document.getElementById('folder-status').textContent"), "Calendar files · Documents test / Calendar Files");
+      await ui.evaluate("window.showDirectoryPicker = async () => { throw new Error('Should reuse the saved permission'); }");
       await ui.click("#save-file");
       await until("second working-folder save", () => ui.evaluate("document.getElementById('folder-status').textContent.startsWith('Saved a calendar copy')"));
       const written = await ui.evaluate(`(async () => {
@@ -463,22 +504,21 @@ async function main() {
         const { directory } = folder;
         const files = [];
         for await (const [name, entry] of directory.entries()) {
-          if (entry.kind === 'file') files.push([name, await (await entry.getFile()).text()]);
+          if (entry.kind === 'file' && name.endsWith('.calendar')) files.push([name, await (await entry.getFile()).text()]);
         }
         await directory.getDirectoryHandle('Photos');
-        window.showOpenFilePicker = async ({ startIn }) => {
-          if (!(await startIn.isSameEntry(directory))) throw new Error('Opened in the wrong directory');
-          return [await directory.getFileHandle(files[0][0])];
-        };
         return files;
       })()`);
       assert.equal(written.length, 2);
       assert.notEqual(written[0][0], written[1][0]);
       assert.equal(model.readCalendar(written[0][1]).notes["2026-11-26"].text, "Thanksgiving");
       await ui.click("#open-file");
+      await until("both on-disk copies listed", () => ui.evaluate("document.querySelectorAll('#calendar-files button').length === 2"));
+      assert.equal(await ui.evaluate("document.getElementById('choose-folder').hidden"), true);
+      await ui.click("#calendar-files button");
       await until("editable copy opened", () => ui.evaluate(`document.getElementById('documents').options.length === ${starters.length + 1}`));
-      assert.equal(await ui.evaluate("document.getElementById('folder-status').dataset.error"), "false");
-      console.log("PASS — Studio-folder rejection, remembered separate working folder, two versioned writes, and open-as-copy");
+      assert.equal(await ui.evaluate("document.getElementById('library-dialog').open"), false);
+      console.log("PASS — fixed workspace, one-time connection, live folder list, two versioned writes, and open-as-copy");
     }, { managedFiles: true });
   } finally {
     const owned = await fs.realpath(directory);

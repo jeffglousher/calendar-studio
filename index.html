@@ -13,6 +13,7 @@
   <script defer src="vendor/htmx/htmx.min.js"></script>
   <script defer src="src/calendar.js"></script>
   <script defer src="src/calendar-library.js"></script>
+  <script defer src="src/windows-workspace.js"></script>
   <script defer src="src/calendar-files.js"></script>
   <script defer src="src/calendar-view.js"></script>
   <script defer src="src/studio.js"></script>
@@ -37,9 +38,8 @@
   <header class="topbar" inert>
     <a class="brand" href="#workspace"><img class="brand-mark" src="assets/brand/calendar-studio.png" width="36" height="36" alt=""> Calendar Studio</a>
     <div class="top-actions">
-      <button id="choose-folder" class="button">Calendar folder</button>
-      <button id="open-file" class="button">Open file</button>
-      <button id="save-file" class="button">Save file</button>
+      <button id="open-file" class="button">Library</button>
+      <button id="save-file" class="button">Save copy</button>
       <button id="print" class="button primary">Print / PDF</button>
     </div>
   </header>
@@ -51,15 +51,12 @@
     <div class="editor">
       <aside class="sidebar" aria-label="Calendar tools">
         <div class="panel">
-          <label class="field">Open calendar<select id="documents"></select></label>
-          <div class="panel-rule"></div>
           <h2>Page setup</h2>
           <div class="field-pair">
             <label class="field">Month<select id="month"></select></label>
             <label class="field">Year<input id="year" type="number" min="1900" max="2199" required></label>
           </div>
           <label class="field">Name on page<input id="name" maxlength="60" placeholder="Optional"></label>
-          <label class="field">Week starts on<select id="week-start"><option value="0">Sunday</option><option value="1">Monday</option></select></label>
           <fieldset class="styles"><legend>Theme</legend>
             <div class="style-choices">
               <button type="button" class="style-choice" data-theme="woodland"><span class="style-preview woodland" aria-hidden="true"></span>Woodland</button>
@@ -68,8 +65,12 @@
               <button type="button" class="style-choice" data-theme="plain"><span class="style-preview plain" aria-hidden="true"></span>Plain</button>
             </div>
           </fieldset>
-          <label class="field scheme-field">Color scheme<select id="scheme"></select></label>
-          <fieldset class="styles colors"><legend>Page colors</legend><div id="page-colors"></div></fieldset>
+          <details class="advanced-panel">
+            <summary>More page options</summary>
+            <label class="field">Week starts on<select id="week-start"><option value="0">Sunday</option><option value="1">Monday</option></select></label>
+            <label class="field">Color scheme<select id="scheme"></select></label>
+            <fieldset class="styles colors"><legend>Page colors</legend><div id="page-colors"></div></fieldset>
+          </details>
         </div>
         <div class="panel items-panel">
           <h2>Add to the page</h2>
@@ -79,18 +80,24 @@
             <button id="add-text" class="button"><span aria-hidden="true">Aa</span> Text</button>
           </div>
           <div id="selection" hidden>
-            <label id="layers-field" class="field">Page item<select id="layers"></select></label>
             <div id="object-controls" hidden>
+              <h3 id="selected-item"></h3>
               <label id="object-text-field" class="field" hidden>Text<input id="object-text" maxlength="100"></label>
               <label id="object-color-field" class="field color-field" hidden>Text color<input id="object-color" type="color"></label>
               <label class="field slider-field"><span>Size <output id="size-value"></output></span><input id="size" type="range" min="3" max="70" step="1"></label>
               <label class="field slider-field"><span>Rotate <output id="rotation-value"></output></span><input id="rotation" type="range" min="-180" max="180" step="1"></label>
               <div class="item-actions">
-                <button id="raise" class="button" title="Move in front of other items">Bring front</button>
-                <button id="lower" class="button" title="Move behind other items">Send back</button>
                 <button id="remove" class="button danger">Remove</button>
               </div>
             </div>
+            <details id="layers-panel" class="advanced-panel">
+              <summary>Layers</summary>
+              <ol id="layers" class="layer-list" aria-label="Layers from front to back"></ol>
+              <div id="layer-order" class="item-actions" hidden>
+                <button id="raise" class="button" title="Move in front of other items">Bring front</button>
+                <button id="lower" class="button" title="Move behind other items">Send back</button>
+              </div>
+            </details>
           </div>
         </div>
       </aside>
@@ -111,6 +118,23 @@
 
   <input id="file-input" type="file" accept=".calendar,application/json,.json" hidden>
   <input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" multiple hidden>
+
+  <dialog id="library-dialog" aria-labelledby="library-title">
+    <h2 id="library-title">Calendar library</h2>
+    <label class="field">Working drafts<select id="documents"></select></label>
+    <section class="saved-section" aria-labelledby="saved-calendars-title">
+      <h3 id="saved-calendars-title">Saved copies</h3>
+      <p id="library-location"></p>
+      <p id="library-status" role="status"></p>
+      <button id="choose-folder" class="button" type="button" hidden>Connect Calendar Files</button>
+      <ul id="calendar-files" class="calendar-files"></ul>
+    </section>
+    <div class="dialog-actions">
+      <button id="download-copy" class="button" type="button">Download copy</button>
+      <button id="import-file" class="button" type="button">Import file</button>
+      <button type="button" class="button primary" data-close>Close</button>
+    </div>
+  </dialog>
 
   <dialog id="new-dialog">
     <form id="new-form">

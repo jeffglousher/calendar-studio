@@ -12,6 +12,7 @@ $icon = Join-Path $installRoot 'assets\brand\calendar-studio.ico'
 $page = [Uri]::new($entryPoint).AbsoluteUri
 $startShortcut = Join-Path $programs 'Calendar Studio.lnk'
 $desktopShortcut = Join-Path $desktop 'Calendar Studio.lnk'
+$workRoot = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Documents\Calendar Files'
 
 $browser = @(
     (Join-Path $local 'Google\Chrome\Application\chrome.exe')
@@ -83,6 +84,27 @@ try {
         [IO.File]::WriteAllText($marker, 'Calendar Studio')
     }
 
+    Ensure-AppDirectory (Split-Path -Parent $workRoot)
+    Ensure-AppDirectory $workRoot
+    if (Test-Path -LiteralPath (Join-Path $workRoot 'index.html')) { throw "A web app already uses $workRoot." }
+    Ensure-AppDirectory (Join-Path $workRoot 'Photos')
+    $folderMarker = Join-Path $workRoot '.calendar-studio-folder'
+    if (Test-Path -LiteralPath $folderMarker) {
+        $folderId = [IO.File]::ReadAllText($folderMarker).Trim()
+        $parsedId = [Guid]::Empty
+        if (-not [Guid]::TryParse($folderId, [ref]$parsedId)) { throw "Invalid calendar folder marker in $workRoot." }
+    } else {
+        $folderId = [Guid]::NewGuid().ToString()
+        [IO.File]::WriteAllText($folderMarker, $folderId)
+    }
+    $configuration = @{ id = $folderId; path = $workRoot } | ConvertTo-Json -Compress
+    foreach ($example in (Get-ChildItem -LiteralPath (Join-Path $source 'examples') -File -Filter '*.calendar')) {
+        $savedExample = Join-Path $workRoot $example.Name
+        if (-not (Test-Path -LiteralPath $savedExample)) {
+            [IO.File]::Copy($example.FullName, $savedExample)
+        }
+    }
+
     foreach ($relative in $payload) {
         $parent = $installRoot
         $relativeParent = Split-Path -Parent $relative
@@ -95,7 +117,11 @@ try {
         $target = Join-Path $installRoot $relative
         $temporary = "$target.$([Guid]::NewGuid().ToString('N')).tmp"
         try {
-            [IO.File]::Copy((Join-Path $source $relative), $temporary)
+            if ($relative -eq 'src\windows-workspace.js') {
+                [IO.File]::WriteAllText($temporary, "globalThis.CalendarWindowsWorkspace = $configuration;")
+            } else {
+                [IO.File]::Copy((Join-Path $source $relative), $temporary)
+            }
             Complete-File $temporary $target
         } finally {
             if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Force }
@@ -103,6 +129,12 @@ try {
     }
 
     foreach ($linkPath in $links) {
+        if (Test-Path -LiteralPath $linkPath) {
+            $existing = $shell.CreateShortcut($linkPath)
+            if ($existing.TargetPath -eq $browser -and $existing.IconLocation -eq "$icon,0" -and $existing.WorkingDirectory -eq $installRoot) {
+                continue
+            }
+        }
         $temporary = Join-Path (Split-Path -Parent $linkPath) "$([Guid]::NewGuid().ToString('N')).lnk"
         try {
             $shortcut = $shell.CreateShortcut($temporary)
@@ -123,6 +155,7 @@ try {
         Browser = $browser
         StartMenuShortcut = $startShortcut
         DesktopShortcut = $desktopShortcut
+        CalendarFiles = $workRoot
     }
 } finally {
     if ($locked) { $lock.ReleaseMutex() }
