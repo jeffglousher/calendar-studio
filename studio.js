@@ -4,6 +4,9 @@
   const paper = byId("paper");
   const historyByCalendar = new Map();
   const themeButtons = [...document.querySelectorAll("[data-theme]")];
+  const releaseDate = new Intl.DateTimeFormat(undefined, {
+    year: "2-digit", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 3,
+  });
   let database;
   let calendars = [];
   let activeId;
@@ -107,7 +110,8 @@
 
   function calendarLabel(calendar) {
     const date = `${model.months[calendar.month]} ${calendar.year}`;
-    return `${date} · ${calendar.name || model.themes[calendar.theme]}`;
+    const label = `${date} · ${calendar.name || model.themes[calendar.theme]}`;
+    return calendar.releaseSavedAt ? `${label} · ${releaseDate.format(new Date(calendar.releaseSavedAt))}` : label;
   }
 
   function itemLabel(item) {
@@ -220,6 +224,7 @@
     const calendar = current();
     byId("documents").replaceChildren(...calendars.map(saved => new Option(calendarLabel(saved), saved.id)));
     byId("documents").value = activeId;
+    byId("documents").title = calendarLabel(calendar);
     byId("month").value = calendar.month;
     byId("year").value = calendar.year;
     byId("name").value = calendar.name;
@@ -523,12 +528,12 @@
   byId("save-file").addEventListener("click", () => {
     const calendar = current();
     if (!calendar) return;
-    const blob = new Blob([model.writeCalendar(calendar)], { type: "application/json" });
+    const release = model.writeCalendar(calendar);
+    const blob = new Blob([release.contents], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = element("a");
     link.href = url;
-    const name = calendar.name || model.themes[calendar.theme];
-    link.download = `${model.months[calendar.month]}-${calendar.year}-${name.replace(/[^\p{L}\p{N}]+/gu, "-")}.calendar`;
+    link.download = release.filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   });

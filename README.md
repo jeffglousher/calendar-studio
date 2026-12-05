@@ -1,6 +1,6 @@
 # Calendar Studio
 
-Open [index.html](index.html) in Chrome or Edge. The editor runs locally and works offline. Keep `index.html`, the two JavaScript files, `styles.css`, and the `assets` folder together when moving it to another computer.
+Open [index.html](index.html) in Chrome or Edge. The editor runs from local files in the browser and works offline. It needs no app server or account. Keep `index.html`, the two JavaScript files, `styles.css`, and the `assets` folder together when moving it to another computer.
 
 ## Make a calendar
 
@@ -10,7 +10,15 @@ Open [index.html](index.html) in Chrome or Edge. The editor runs locally and wor
 4. Use **New calendar** to start another month. Select **Reuse the open calendar’s layout and page items** to carry the arrangement, photos, text, and week start forward with empty date boxes. Select a different layout on an open calendar to swap the preset decorations while keeping its notes and items you added or edited.
 5. Use **Print / PDF** to print one landscape US Letter sheet or select **Save as PDF** in the print dialog. If the browser adds its own headers and footers, turn them off in the print dialog.
 
-The editor autosaves to the browser profile. Use **Save file** to download an editable `.calendar` file containing that calendar’s notes, layout, and photos. Use **Open file** to import it as a separate editable copy. Save a file for each calendar you want to back up or move. Files remain separate from the project source and are ignored by Git when saved here.
+## Keep old releases
+
+Use **Save file** any time you want to keep a draft or a final release. Each download is a timestamped `.calendar` file with that calendar’s notes, layout, and photos. The filename uses UTC. Keep the files you want in a folder of your choice. Use **Open file** to reopen either version as its own editable calendar. The calendar picker shows the saved time in your local time zone for imported releases.
+
+Autosave keeps the current library in this browser profile. Download a file to preserve a particular version or move it to another computer. The local Git repository tracks versions of the editor itself. The project ignores `.calendar` files so calendar contents and personal photos stay separate from the source history.
+
+## Verify locally
+
+Run `node tests/browser-archive.cjs` with Node.js 22 or later and Chrome or Edge installed. The test uses temporary browser profiles and blocks web requests. It exercises downloads, physical pointer dragging, two imported releases, browser reload, and one-page Letter PDF rendering. Set `CALENDAR_BROWSER_PATH` if your browser is installed in a different location.
 
 ## Project files
 

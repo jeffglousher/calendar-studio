@@ -103,11 +103,24 @@ globalThis.CalendarModel = (() => {
     if (payload?.format !== "calendar-studio" || payload.version !== 1) {
       throw new Error("Choose a Calendar Studio file saved with Save file.");
     }
-    return normalizeCalendar(payload.calendar);
+    const calendar = normalizeCalendar(payload.calendar);
+    if (typeof payload.savedAt === "string") {
+      const savedAt = new Date(payload.savedAt);
+      if (Number.isFinite(savedAt.getTime())) calendar.releaseSavedAt = savedAt.toISOString();
+    }
+    return calendar;
   }
 
-  function writeCalendar(calendar) {
-    return JSON.stringify({ format: "calendar-studio", version: 1, calendar });
+  function writeCalendar(calendar, date = new Date()) {
+    const savedAt = date.toISOString();
+    const stamp = savedAt.replace("T", "_").replaceAll(":", "-").replace(".", "-");
+    const label = calendar.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || themes[calendar.theme];
+    const snapshot = { ...calendar };
+    delete snapshot.releaseSavedAt;
+    return {
+      filename: `${months[calendar.month]}-${calendar.year}-${label}_${stamp}.calendar`,
+      contents: JSON.stringify({ format: "calendar-studio", version: 1, savedAt, calendar: snapshot }),
+    };
   }
 
   return { months, themes, stickers, monthGrid, dateKey, pageObject, themeObjects, createCalendar, starterCalendars, clamp, readCalendar, writeCalendar };
