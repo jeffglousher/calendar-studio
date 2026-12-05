@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f3eb">
+  <title>Calendar Studio</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="calendar.js"></script>
+  <script defer src="studio.js"></script>
+</head>
+<body>
+  <header class="topbar" inert>
+    <a class="brand" href="#workspace"><span class="brand-mark" aria-hidden="true"></span> Calendar Studio</a>
+    <div class="top-actions">
+      <button id="open-file" class="button">Open file</button>
+      <button id="save-file" class="button">Save file</button>
+      <button id="print" class="button primary">Print / PDF</button>
+    </div>
+  </header>
+  <main id="workspace" class="workspace" inert>
+    <header class="workspace-heading">
+      <div><h1>Your calendars</h1><p id="save-status" role="status">Opening your calendars…</p></div>
+      <button id="new-calendar" class="button primary">＋ New calendar</button>
+    </header>
+    <div class="editor">
+      <aside class="sidebar" aria-label="Calendar tools">
+        <div class="panel">
+          <label class="field">Open calendar<select id="documents"></select></label>
+          <div class="panel-rule"></div>
+          <h2>Page setup</h2>
+          <div class="field-pair">
+            <label class="field">Month<select id="month"></select></label>
+            <label class="field">Year<input id="year" type="number" min="1900" max="2199" required></label>
+          </div>
+          <label class="field">Name on page<input id="name" maxlength="60" placeholder="Optional"></label>
+          <label class="field">Week starts on<select id="week-start"><option value="0">Sunday</option><option value="1">Monday</option></select></label>
+          <fieldset class="styles"><legend>Layout</legend>
+            <div class="style-choices">
+              <button type="button" class="style-choice" data-theme="woodland"><span class="style-preview woodland" aria-hidden="true"></span>Woodland</button>
+              <button type="button" class="style-choice" data-theme="dotted"><span class="style-preview dotted" aria-hidden="true"></span>Dotted</button>
+              <button type="button" class="style-choice" data-theme="plain"><span class="style-preview plain" aria-hidden="true"></span>Plain</button>
+            </div>
+          </fieldset>
+        </div>
+        <div class="panel items-panel">
+          <h2>Add to the page</h2>
+          <div class="add-tools">
+            <button id="add-photo" class="button"><span aria-hidden="true">▧</span> Photo</button>
+            <button id="add-sticker" class="button"><span aria-hidden="true">✦</span> Sticker</button>
+            <button id="add-text" class="button"><span aria-hidden="true">Aa</span> Text</button>
+          </div>
+          <div id="selection" hidden>
+            <label id="layers-field" class="field">Page item<select id="layers"></select></label>
+            <div id="object-controls" hidden>
+              <label id="object-text-field" class="field" hidden>Text<input id="object-text" maxlength="100"></label>
+              <label id="object-color-field" class="field color-field" hidden>Text color<input id="object-color" type="color"></label>
+              <label class="field slider-field"><span>Size <output id="size-value"></output></span><input id="size" type="range" min="3" max="70" step="1"></label>
+              <label class="field slider-field"><span>Rotate <output id="rotation-value"></output></span><input id="rotation" type="range" min="-180" max="180" step="1"></label>
+              <div class="item-actions">
+                <button id="raise" class="button" title="Move in front of other items">Bring front</button>
+                <button id="lower" class="button" title="Move behind other items">Send back</button>
+                <button id="remove" class="button danger">Remove</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <section class="preview-panel" aria-label="Calendar page">
+        <div class="preview-toolbar">
+          <span class="paper-label"><span aria-hidden="true">▤</span> Letter landscape</span>
+          <div class="history-actions"><button id="undo" class="button" title="Undo (Ctrl+Z)">↶ Undo</button><button id="redo" class="button" title="Redo (Ctrl+Shift+Z)">↷ Redo</button></div>
+        </div>
+        <div class="page-surround"><article id="paper" class="paper" aria-label="Editable calendar"></article></div>
+        <p class="preview-hint">Click a date to add a note. Drag a photo, sticker, or text to move it.</p>
+      </section>
+    </div>
+  </main>
+
+  <input id="file-input" type="file" accept=".calendar,application/json,.json" hidden>
+  <input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" multiple hidden>
+
+  <dialog id="new-dialog">
+    <form id="new-form">
+      <h2>New calendar</h2>
+      <div class="field-pair">
+        <label class="field">Month<select id="new-month"></select></label>
+        <label class="field">Year<input id="new-year" type="number" min="1900" max="2199" required></label>
+      </div>
+      <label class="field">Name on page<input id="new-name" maxlength="60" placeholder="Optional"></label>
+      <label id="new-theme-field" class="field">Layout<select id="new-theme"><option value="woodland">Woodland</option><option value="dotted">Dotted</option><option value="plain">Plain</option></select></label>
+      <label class="check-field"><input id="reuse-layout" type="checkbox"> Reuse the open calendar’s layout and page items</label>
+      <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button class="button primary">Create calendar</button></div>
+    </form>
+  </dialog>
+  <dialog id="day-dialog">
+    <form id="day-form">
+      <h2 id="day-title"></h2>
+      <label class="field">Note<textarea id="day-note" rows="4" maxlength="240" placeholder="Birthday, appointment, or a reminder"></textarea></label>
+      <label class="check-field"><input id="day-accent" type="checkbox"> Highlight this note</label>
+      <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button class="button primary">Save note</button></div>
+    </form>
+  </dialog>
+  <dialog id="sticker-dialog">
+    <h2>Choose a sticker</h2>
+    <div id="sticker-list" class="sticker-list"></div>
+    <div class="dialog-actions"><button type="button" class="button" data-close>Close</button></div>
+  </dialog>
+  <dialog id="text-dialog">
+    <form id="text-form">
+      <h2>Add text</h2>
+      <label class="field">Text<input id="text-value" maxlength="100" required></label>
+      <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button class="button primary">Add text</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
