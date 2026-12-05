@@ -4,6 +4,7 @@
   const paper = byId("paper");
   const historyByCalendar = new Map();
   const themeButtons = [...document.querySelectorAll("[data-theme]")];
+  const colorInputs = new Map();
   const releaseDate = new Intl.DateTimeFormat(undefined, {
     year: "2-digit", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 3,
   });
@@ -160,10 +161,15 @@
     node.style.setProperty("--rotation", `${item.rotation}deg`);
   }
 
+  function applyColors(content, colors) {
+    for (const [key, color] of Object.entries(colors)) content.style.setProperty(`--page-${key}`, color);
+  }
+
   function renderPaper() {
     const calendar = current();
     const content = element("div", "paper-content");
     content.dataset.theme = calendar.theme;
+    applyColors(content, model.colorsFor(calendar));
     const heading = element("div", "calendar-heading");
     const title = element("h2", "paper-title", `${model.months[calendar.month]} `);
     title.append(element("span", "", calendar.year));
@@ -230,6 +236,9 @@
     byId("name").value = calendar.name;
     byId("week-start").value = calendar.weekStart;
     for (const button of themeButtons) button.setAttribute("aria-pressed", String(button.dataset.theme === calendar.theme));
+    byId("scheme").value = calendar.scheme || "default";
+    const colors = model.colorsFor(calendar);
+    for (const [key, input] of colorInputs) input.value = colors[key];
     renderSelection();
     renderPaper();
     renderHistory();
@@ -298,14 +307,43 @@
     } catch {
       database = undefined;
     }
-    const initial = !calendars.length;
-    if (initial) calendars = model.starterCalendars();
-    activate(current() || calendars[0], initial ? calendars : []);
+    let additions = [];
+    if (!calendars.length) {
+      calendars = model.starterCalendars();
+      additions = calendars;
+    } else if (!calendars.some(calendar => calendar.id === model.christmasId)) {
+      const christmas = model.christmasCalendar();
+      calendars.push(christmas);
+      additions.push(christmas);
+    }
+    const requestedId = new URLSearchParams(location.hash.slice(1)).get("calendar");
+    const requested = calendars.find(calendar => calendar.id === requestedId);
+    activate(requested || current() || calendars[0], additions);
+    if (requested) window.history.replaceState(null, "", location.href.split("#")[0]);
     document.querySelector(".topbar").inert = false;
     byId("workspace").inert = false;
   }
 
   for (const id of ["month", "new-month"]) byId(id).append(...model.months.map((month, index) => new Option(month, index)));
+  byId("new-theme").append(...Object.entries(model.themes).map(([id, label]) => new Option(label, id)));
+  byId("scheme").append(...Object.entries(model.schemes).map(([id, label]) => new Option(label, id)));
+  for (const [key, name] of Object.entries(model.colorFields)) {
+    const label = element("label", "page-color", name);
+    const input = element("input");
+    input.id = `page-${key}`;
+    input.type = "color";
+    input.addEventListener("input", () => {
+      const content = paper.querySelector(".paper-content");
+      if (content) content.style.setProperty(`--page-${key}`, input.value);
+    });
+    input.addEventListener("change", () => commit(calendar => {
+      calendar.colors = { ...model.colorsFor(calendar), [key]: input.value };
+      calendar.scheme = "custom";
+    }));
+    colorInputs.set(key, input);
+    label.append(input);
+    byId("page-colors").append(label);
+  }
 
   byId("documents").addEventListener("change", event => activate(calendars.find(calendar => calendar.id === event.target.value)));
   byId("month").addEventListener("change", event => commit(calendar => { calendar.month = Number(event.target.value); }));
@@ -320,6 +358,12 @@
   });
   byId("name").addEventListener("change", event => commit(calendar => { calendar.name = event.target.value.trim(); }));
   byId("week-start").addEventListener("change", event => commit(calendar => { calendar.weekStart = Number(event.target.value); }));
+  byId("scheme").addEventListener("change", event => commit(calendar => {
+    const scheme = event.target.value;
+    if (scheme === "custom") calendar.colors = { ...model.colorsFor(calendar) };
+    else delete calendar.colors;
+    calendar.scheme = scheme;
+  }));
   for (const button of themeButtons) {
     button.addEventListener("click", () => {
       const theme = button.dataset.theme;
@@ -351,6 +395,8 @@
     if (reuse) {
       calendar.objects = structuredClone(current().objects);
       calendar.weekStart = current().weekStart;
+      calendar.scheme = current().scheme || "default";
+      if (current().colors) calendar.colors = { ...current().colors };
     }
     byId("new-dialog").close();
     addCalendar(calendar);

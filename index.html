@@ -35,13 +35,16 @@
           </div>
           <label class="field">Name on page<input id="name" maxlength="60" placeholder="Optional"></label>
           <label class="field">Week starts on<select id="week-start"><option value="0">Sunday</option><option value="1">Monday</option></select></label>
-          <fieldset class="styles"><legend>Layout</legend>
+          <fieldset class="styles"><legend>Theme</legend>
             <div class="style-choices">
               <button type="button" class="style-choice" data-theme="woodland"><span class="style-preview woodland" aria-hidden="true"></span>Woodland</button>
               <button type="button" class="style-choice" data-theme="dotted"><span class="style-preview dotted" aria-hidden="true"></span>Dotted</button>
+              <button type="button" class="style-choice" data-theme="christmas"><span class="style-preview christmas" aria-hidden="true"></span>Christmas</button>
               <button type="button" class="style-choice" data-theme="plain"><span class="style-preview plain" aria-hidden="true"></span>Plain</button>
             </div>
           </fieldset>
+          <label class="field scheme-field">Color scheme<select id="scheme"></select></label>
+          <fieldset class="styles colors"><legend>Page colors</legend><div id="page-colors"></div></fieldset>
         </div>
         <div class="panel items-panel">
           <h2>Add to the page</h2>
@@ -88,8 +91,8 @@
         <label class="field">Year<input id="new-year" type="number" min="1900" max="2199" required></label>
       </div>
       <label class="field">Name on page<input id="new-name" maxlength="60" placeholder="Optional"></label>
-      <label id="new-theme-field" class="field">Layout<select id="new-theme"><option value="woodland">Woodland</option><option value="dotted">Dotted</option><option value="plain">Plain</option></select></label>
-      <label class="check-field"><input id="reuse-layout" type="checkbox"> Reuse the open calendar’s layout and page items</label>
+      <label id="new-theme-field" class="field">Theme<select id="new-theme"></select></label>
+      <label class="check-field"><input id="reuse-layout" type="checkbox"> Reuse the open calendar’s layout, colors, and page items</label>
       <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button class="button primary">Create calendar</button></div>
     </form>
   </dialog>

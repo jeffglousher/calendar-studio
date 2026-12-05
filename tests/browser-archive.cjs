@@ -72,7 +72,7 @@ async function connect(endpoint) {
   return { socket, send, evaluate, on };
 }
 
-async function withBrowser(directory, phase, check) {
+async function withBrowser(directory, phase, check, fragment = "") {
   const profile = path.join(directory, phase);
   const browser = spawn(browserPath, [
     "--headless=new", "--disable-gpu", "--disable-background-networking", "--no-first-run",
@@ -100,7 +100,7 @@ async function withBrowser(directory, phase, check) {
     await send("Page.enable");
     await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1080, deviceScaleFactor: 1, mobile: false });
     await send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: directory });
-    await send("Page.navigate", { url });
+    await send("Page.navigate", { url: url + fragment });
     const saved = () => until("browser autosave", () => evaluate(`document.querySelector('#save-status')?.textContent === 'Saved on this device'`));
     await saved();
     assert.equal(await evaluate("location.protocol"), "file:");
@@ -139,6 +139,7 @@ async function withBrowser(directory, phase, check) {
 const date = "2026-11-12";
 const note = `document.querySelector('[data-date="${date}"] .date-note')?.textContent`;
 const photo = "document.querySelector('img[src^=\"data:image/\"]')";
+const gridColor = "document.querySelector('.paper-content').style.getPropertyValue('--page-grid')";
 
 async function saveRelease(ui, directory) {
   const previous = new Set(await fs.readdir(directory));
@@ -187,8 +188,12 @@ async function main() {
   assert.equal(model.monthGrid(2026, 10, 1).dates[6], 1);
   assert.equal(model.monthGrid(2024, 1, 0).dates.filter(Boolean).length, 29);
   assert.equal(model.monthGrid(2026, 7, 0).weeks, 6);
-  const legacy = JSON.stringify({ format: "calendar-studio", version: 1, calendar: model.starterCalendars()[0] });
+  const starters = model.starterCalendars();
+  const original = starters[0];
+  delete original.scheme;
+  const legacy = JSON.stringify({ format: "calendar-studio", version: 1, calendar: original });
   assert.equal(model.readCalendar(legacy).notes["2026-11-26"].text, "Thanksgiving");
+  assert.equal(model.readCalendar(legacy).scheme, "default");
   assert.throws(() => model.readCalendar(legacy.replace('"version":1', '"version":99')));
   console.log("PASS — November dates, Monday start, leap day, six weeks, and original file compatibility");
 
@@ -198,12 +203,32 @@ async function main() {
   let second;
   try {
     await withBrowser(directory, "save-profile", async ui => {
+      assert.equal(await ui.evaluate("document.querySelector('.paper-title').textContent"), "December 2026");
+      assert.equal(await ui.evaluate("document.querySelector('.dates').children[2].dataset.date"), "2026-12-01");
+      assert.equal(await ui.evaluate(`document.querySelector('[data-date="2026-12-25"] .date-note.accent').textContent`), "Christmas Day");
+      const christmasImages = await ui.evaluate(`(async () => {
+        const images = [...document.querySelectorAll('.paper-content img[src*="christmas-"]')];
+        await Promise.all(images.map(image => image.decode()));
+        return images.length;
+      })()`);
+      assert.equal(christmasImages, model.christmasCalendar().objects.length);
+      assert.equal(await ui.evaluate(gridColor), "#849d85");
+      await ui.fill("#scheme", "winter", true);
+      assert.equal(await ui.evaluate(gridColor), "#82a7be");
+      await ui.fill("#page-grid", "#123456", true);
+      assert.equal(await ui.evaluate(gridColor), "#123456");
+      assert.equal(await ui.evaluate("document.querySelector('#scheme').value"), "custom");
+      await ui.click("#undo");
+      assert.equal(await ui.evaluate(gridColor), "#82a7be");
+      console.log("PASS — December deep link, Christmas Day, all Christmas illustrations, preset and custom colors, and color undo");
+
       const updateNote = async text => {
         await ui.click(`[data-date="${date}"]`);
         await ui.fill("#day-note", text);
         await ui.click("#day-form .primary");
         assert.equal(await ui.evaluate(note), text);
       };
+      await ui.fill("#documents", original.id, true);
       assert.equal(await ui.evaluate("document.querySelectorAll('button.day').length"), 30);
       await ui.fill("#documents", await ui.evaluate("document.querySelector('#documents').options[1].value"), true);
       assert.equal(await ui.evaluate("document.querySelector('.paper-content').dataset.theme"), "dotted");
@@ -230,12 +255,15 @@ async function main() {
       assert.ok(parseFloat(top) < 80, `photo moved to ${top}`);
       await ui.fill("#size", "18", true);
       await ui.fill("#rotation", "16", true);
+      await ui.fill("#page-grid", "#695a80", true);
       first = await saveRelease(ui, directory);
       assert.equal(first.calendar.notes[date].text, "Draft release\nBring pie");
+      assert.equal(model.colorsFor(first.calendar).grid, "#695a80");
 
       await updateNote("Final release\nBring cider");
       await ui.click('button.page-object:has(img[src^="data:image/"])');
       await ui.fill("#rotation", "-29", true);
+      await ui.fill("#scheme", "winter", true);
       second = await saveRelease(ui, directory);
       assert.notEqual(first.filepath, second.filepath);
       assert.ok(first.calendar.releaseSavedAt < second.calendar.releaseSavedAt);
@@ -244,7 +272,7 @@ async function main() {
       await ui.reload();
       assert.equal(await ui.evaluate(note), "Final release\nBring cider");
       console.log("PASS — file-based app with web requests blocked, both layouts, note editing, undo/redo, image dragging and rotation, two downloads, and autosave after reload");
-    });
+    }, `#calendar=${model.christmasId}`);
 
     const restored = await recoverFromGit(directory, [second, first]);
     console.log("PASS — Git stored both calendar downloads and the original picture byte for byte");
@@ -252,10 +280,11 @@ async function main() {
       assert.equal(await ui.evaluate(note), undefined);
       for (const [index, release] of restored.entries()) {
         const expectedPhoto = release.calendar.objects.find(item => item.type === "photo");
-        const copies = 3 + index;
+        const copies = starters.length + 1 + index;
         await ui.loadFile("#file-input", release.filepath);
         await until("separate imported copy", () => ui.evaluate(`document.querySelector('#documents').options.length === ${copies}`));
         assert.equal(await ui.evaluate(note), release.calendar.notes[date].text);
+        assert.equal(await ui.evaluate(gridColor), index ? "#695a80" : "#82a7be");
         const [src, left, top, width, rotation] = await ui.evaluate(`(() => {
           const image = ${photo};
           const { left, top, width } = image.parentElement.style;
@@ -270,13 +299,13 @@ async function main() {
       }
       const labels = await ui.evaluate("Array.from(document.querySelector('#documents').options).slice(-2).map(option => option.text)");
       assert.notEqual(labels[0], labels[1]);
-      const finalId = await ui.evaluate("document.querySelector('#documents').options[2].value");
+      const finalId = await ui.evaluate(`document.querySelector('#documents').options[${starters.length}].value`);
       await ui.fill("#documents", finalId, true);
       await ui.saved();
       await ui.reload();
       assert.equal(await ui.evaluate(note), "Final release\nBring cider");
-      assert.equal(await ui.evaluate("document.querySelector('#documents').options.length"), 4);
-      console.log("PASS — both releases in a fresh profile with their original notes, embedded photo, placement, size, and rotation");
+      assert.equal(await ui.evaluate("document.querySelector('#documents').options.length"), starters.length + 2);
+      console.log("PASS — both releases in a fresh profile with their original notes, colors, embedded photo, placement, size, and rotation");
 
       await ui.click("#new-calendar");
       await ui.fill("#new-month", "7");
@@ -287,6 +316,7 @@ async function main() {
       assert.equal(await ui.evaluate("document.querySelector('.calendar').style.getPropertyValue('--weeks')"), "6");
       assert.equal(await ui.evaluate("document.querySelectorAll('.date-note').length"), 0);
       assert.ok(await ui.evaluate(`Boolean(${photo})`));
+      assert.equal(await ui.evaluate(gridColor), "#82a7be");
       const { data } = await ui.send("Page.printToPDF", { preferCSSPageSize: true, printBackground: true });
       const pdf = Buffer.from(data, "base64").toString("latin1");
       assert.equal((pdf.match(/\/Type\s*\/Page\b/g) || []).length, 1);
