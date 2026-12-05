@@ -19,19 +19,21 @@ The portable HTML copy lets you choose a working folder from **Calendar history*
 
 ## Make a calendar
 
-1. Choose **Browse months…**, enter a year, and pick a holiday edition and month. Each preset has its own arrangement, editable holiday notes, and movable stickers. Returning to the same month and edition reopens its browser draft.
-2. **New calendar…** suggests the month following the one on screen, including January after December. Use the suggested monthly preset, choose a different theme for an empty grid, or reuse your current layout. **Calendar settings** holds the date, theme, colors, and page format.
+1. Choose **Browse months…**, enter a year, and pick a month. Each month uses its own title placement, grid layout, and sticker set. Returning to the same month reopens its browser draft.
+2. **New calendar…** suggests the month following the one on screen, including January after December. Use the suggested monthly preset, choose **Plain** for an empty grid, pick another theme, or reuse your current layout. **Calendar settings** holds the date, theme, colors, and page format.
 3. Select a date to open its note editor. Clear the text and save to remove it. Use **Highlight this note** for special days. Select a date again to read the full note.
 4. Open **Page items** to add a photo, sticker, or text. An ellipsis marks buttons that open a dialog or file picker. The sticker picker starts with art for the displayed month. Select artwork to adjust it, and use **All items** to return to the list. Drag artwork on the page or move it with the arrow keys while it has focus.
 5. Open **Calendar settings → Page format** to pick US Letter or A4, then portrait or landscape. **Print / PDF** uses the chosen format. Select **Save as PDF** in the print dialog for a file. If the browser adds its own headers and footers, turn them off in the print dialog.
 
 ## Holidays in the monthly presets
 
-Choose **United States**, **Canada**, or **U.S. + Canada** under **Holidays** in **Browse months…** or when creating a monthly preset. New calendars inherit the edition of the open calendar. Saved versions carry the edition, and older files use the U.S. edition.
+Each monthly preset includes holidays from both the United States and Canada. A small **US**, **CA**, or **US·CA** mark appears alongside each federal holiday and in its date details. Both Thanksgivings appear on their respective dates. Existing versions and earlier drafts are available in **Calendar history**.
 
-The editions use current recurring federal dates for the selected year and put fixed-date holidays on their calendar dates. They also include selected family occasions. The combined edition labels the two Thanksgivings by country. Easter and Canadian Good Friday use the Western Gregorian date. Lunar New Year uses the Chinese calendar and Hanukkah is marked on its first evening. [U.S. Office of Personnel Management](https://www.opm.gov/frequently-asked-questions/pay-and-leave-faq/pay-administration/what-are-federal-holidays) · [Government of Canada general holidays](https://www.canada.ca/en/services/jobs/workplace/federal-labour-standards/vacations-holidays.html) · [Canadian commemorative dates](https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/canadian-symbols.html) · [U.S. Naval Observatory](https://aa.usno.navy.mil/faq/easter) · [Hong Kong Observatory](https://www.hko.gov.hk/en/gts/time/calendar/pdf/files/2026e.pdf) · [Hebcal](https://www.hebcal.com/holidays/chanukah-2026)
+The presets apply current recurring federal dates to the selected year and use calendar dates for fixed-date holidays. Selected family occasions are included as editable notes. Easter and Canadian Good Friday use the Western Gregorian date. Lunar New Year uses the Chinese calendar and Hanukkah is marked on its first evening. [U.S. Office of Personnel Management](https://www.opm.gov/frequently-asked-questions/pay-and-leave-faq/pay-administration/what-are-federal-holidays) · [Government of Canada general holidays](https://www.canada.ca/en/services/jobs/workplace/federal-labour-standards/vacations-holidays.html) · [Canadian commemorative dates](https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/canadian-symbols.html) · [U.S. Naval Observatory](https://aa.usno.navy.mil/faq/easter) · [Hong Kong Observatory](https://www.hko.gov.hk/en/gts/time/calendar/pdf/files/2026e.pdf) · [Hebcal](https://www.hebcal.com/holidays/chanukah-2026)
 
 **Page items → Sticker… → U.S. and Canadian stickers** has regional artwork for any calendar. Month-specific artwork also appears under **For this month**.
+
+Choose **Christmas Construction** as a theme to place all eight construction stickers. Add them individually through **Page items → Sticker… → Christmas Construction stickers**.
 
 ## Keep old releases
 
@@ -50,7 +52,7 @@ Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome o
 ## Project files
 
 - `src/calendar.js` holds date calculations, layouts, and the versioned calendar file format.
-- `src/calendar-presets.js` holds the twelve illustrated month designs and recurring holiday rules.
+- `src/calendar-designs.js` defines the twelve monthly compositions. `src/calendar-presets.js` combines the designs with the recurring holiday rules.
 - `src/calendar-view.js` renders the calendar and uses [HTMX’s swap API](https://htmx.org/api/#swap) to update date and title markup generated in the browser. Photos and stickers use separate DOM controls.
 - `src/calendar-library.js` handles IndexedDB storage and concurrent saves. `src/studio.js` connects the editor controls to the model, view, and library.
 - `src/calendar-files.js` handles file selection, working folders, and editable file copies.
@@ -58,6 +60,17 @@ Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome o
 - `vendor/htmx/` contains [HTMX 2.0.11](https://github.com/bigskysoftware/htmx/releases/tag/v2.0.11) and its [0BSD license](vendor/htmx/LICENSE). The editor loads this local copy and uses no HTMX requests.
 - `assets/` contains original seasonal sticker PNGs. The built-in image generator made transparent watercolor and colored-pencil sticker sheets, which were split into individual editable stickers.
 - [`assets/brand/`](assets/brand/) contains the app logo and the Windows shortcut icon. The logo was made with the built-in image generator and packaged in seven Windows icon sizes.
+
+<details>
+<summary>Monthly motifs and Christmas Construction artwork</summary>
+
+The built-in image generator made the twelve monthly motifs. The cropped files are `winter-snowflake.png`, `winter-cocoa.png`, `love-letter.png`, `spring-rain-boots.png`, `garden-watering-can.png`, `june-strawberries.png`, `june-fireflies.png`, `july-lemonade.png`, `august-sandcastle.png`, `september-sunflower.png`, `halloween-moon.png`, and `november-pie.png` in [assets](assets).
+
+> An original transparent sticker sheet for twelve family calendar motifs, four fixed columns by three fixed rows with equal cells and generous empty alpha gutters. Each subject centered wholly in its cell, readable at small print size, vintage colored pencil and soft watercolor with detailed hand-painted edges and cozy storybook warmth. True zero-alpha outside each subject silhouette, NO colored haze, no canvas texture in the gutters, no white fill, no words or labels or external shadows. Top row, left to right: a single icy blue snowflake with a small winter pine sprig and silver berries; a warm blue mug of cocoa with marshmallows and a tiny cinnamon stick; a lilac love letter with a red heart-shaped wax seal and tiny ribbon; a pair of spring-green rain boots with one small yellow daffodil. Middle row left to right: a blue metal watering can and one tiny sprout; a small pile of ripe June strawberries and two white blossoms; a glass firefly jar with a softly golden interior and two clearly defined tiny fireflies close to the jar, no haze outside the subject; a July lemonade glass with striped blue paper straw, two lemon slices and mint. Bottom row left to right: a late-summer sandcastle with a small coral pennant and two distinct seashells, no surrounding beach scene; a bright sunflower cluster with three simple leaves; a warm ochre Halloween crescent moon with two small bat silhouettes close by; a single sliced pumpkin pie with two cinnamon sticks and one tiny maple leaf. Do not cross cell borders. This is a cutout asset sheet, not a calendar page.
+
+The Christmas Construction collection uses the original eight generated cutouts from the construction calendar artwork. The files are `construction-wreath.png`, `construction-snowman.png`, `construction-excavator.png`, `construction-dump-truck.png`, `construction-crane.png`, `construction-gears.png`, `construction-workshop.png`, and `construction-pulley.png` in [assets](assets).
+
+</details>
 
 <details>
 <summary>U.S. and Canadian artwork prompts and sticker files</summary>

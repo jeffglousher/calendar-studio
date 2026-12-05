@@ -33,8 +33,26 @@ globalThis.CalendarView = (() => {
     content.style.setProperty(`--page-${key}`, color);
   }
 
+  function holidayLabel(mark) {
+    return `${mark.label}, federal holiday in ${mark.countries.map(code => model.countries[code]).join(" and ")}`;
+  }
+
+  function holidayLine(tag, mark) {
+    const node = element(tag, "holiday-line", mark.label);
+    node.dataset.countries = mark.countries.join("·");
+    node.setAttribute("aria-label", holidayLabel(mark));
+    return node;
+  }
+
   function headingFor(calendar) {
     const heading = element("div", calendar.name ? "calendar-heading has-name" : "calendar-heading");
+    const design = CalendarDesigns[calendar.monthlyLayout];
+    if (design) {
+      const [left, right, align] = design.title;
+      heading.style.left = `${left}%`;
+      heading.style.right = `${right}%`;
+      heading.style.textAlign = align;
+    }
     const title = element("h2", "paper-title", `${model.months[calendar.month]} `);
     title.append(element("span", "", calendar.year));
     const name = element("div", "page-name", calendar.name);
@@ -49,6 +67,11 @@ globalThis.CalendarView = (() => {
 
   function gridFor(calendar) {
     const grid = element("div", "calendar");
+    const design = CalendarDesigns[calendar.monthlyLayout];
+    if (design) {
+      grid.style.inset = design.grid.map(inset => `${inset}%`).join(" ");
+      grid.dataset.border = design.border;
+    }
     const { dates, weeks, labels } = model.monthGrid(calendar.year, calendar.month, calendar.weekStart);
     grid.style.setProperty("--weeks", weeks);
     grid.style.setProperty("--note-lines", weeks === 6 ? 2 : 3);
@@ -62,14 +85,32 @@ globalThis.CalendarView = (() => {
       }
       const date = model.dateKey(calendar.year, calendar.month, day);
       const note = calendar.notes[date];
+      const marks = new Map(model.federalMarks(note).map(mark => [mark.label, mark]));
       const button = element("button", "day");
       button.type = "button";
       button.dataset.date = date;
       button.setAttribute("aria-haspopup", "dialog");
-      button.setAttribute("aria-label", `${model.months[calendar.month]} ${day}${note ? `, ${note.text}` : ""}`);
-      if (note) button.title = note.text;
+      const description = marks.size ? note.text.split(/\r?\n/).map(line => {
+        const mark = marks.get(line);
+        return mark ? holidayLabel(mark) : line;
+      }).join("\n") : note?.text;
+      button.setAttribute("aria-label", `${model.months[calendar.month]} ${day}${description ? `, ${description}` : ""}`);
+      if (description) button.title = description;
       button.append(element("span", "day-number", day));
-      if (note?.text) button.append(element("span", `date-note${note.accent ? " accent" : ""}`, note.text));
+      if (note?.text) {
+        const text = element("span", `date-note${note.accent ? " accent" : ""}`);
+        if (marks.size) {
+          text.classList.add("has-federal");
+          note.text.split(/\r?\n/).forEach((line, index) => {
+            if (index) text.append("\n");
+            const mark = marks.get(line);
+            text.append(mark ? holidayLine("span", mark) : line);
+          });
+        } else {
+          text.textContent = note.text;
+        }
+        button.append(text);
+      }
       dateGrid.append(button);
     }
     grid.append(weekdayRow, dateGrid);
@@ -120,5 +161,5 @@ globalThis.CalendarView = (() => {
     objects.replaceChildren(...calendar.objects.map(item => objectNode(item, selectedId)));
   }
 
-  return { asset, element, itemLabel, position, setColor, renderDates, render };
+  return { asset, element, itemLabel, holidayLine, position, setColor, renderDates, render };
 })();

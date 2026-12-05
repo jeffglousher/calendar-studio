@@ -1,43 +1,11 @@
-/* Ready-to-edit monthly pages and recurring U.S. and Canadian observances. */
+/* Ready-to-edit monthly pages with a shared U.S. and Canadian holiday schedule. */
 globalThis.CalendarPresets = (() => {
   const model = CalendarModel;
-  const artwork = [
-    ["new-year-clock", "peace-dove", "socks", "christmas-cottage", "christmas-snowman", "peace-dove"],
-    ["valentine-hearts", "patriotic-rosette", "mothers-day", "valentine-hearts", "valentine-hearts", "peace-dove"],
-    ["shamrock", "spring-butterfly", "shamrock", "spring-bouquet", "spring-butterfly", "shamrock"],
-    ["earth-day", "spring-bouquet", "spring-butterfly", "spring-bouquet", "earth-day", "spring-butterfly"],
-    ["mothers-day", "memorial-poppies", "spring-bouquet", "mothers-day", "memorial-poppies", "spring-butterfly"],
-    ["fathers-day", "juneteenth-star", "summer-beach", "patriotic-rosette", "juneteenth-star", "summer-melon"],
-    ["independence-fireworks", "patriotic-rosette", "summer-beach", "parade-bunting", "summer-melon", "picnic-basket"],
-    ["summer-melon", "school-backpack", "summer-beach", "picnic-basket", "school-backpack", "summer-beach"],
-    ["labor-day", "leaves", "school-backpack", "acorns", "labor-day", "squirrel"],
-    ["halloween-cat", "leaves", "pumpkin", "halloween-cat", "wreath", "pumpkin"],
-    ["veterans-day", "acorns", "leaves", "turkey", "pumpkin", "memorial-poppies"],
-    ["christmas-holly", "christmas-bells", "christmas-tree", "christmas-presents", "christmas-cottage", "new-year-clock"],
-  ];
-  // Each edition replaces only the seasonal artwork slots it needs.
-  const canadaArtwork = [
-    { 1: "ice-skates", 5: "maple-syrup" },
-    { 1: "ice-skates" },
-    {},
-    {},
-    { 1: "victoria-crown", 4: "maple-syrup" },
-    { 1: "canoe-pines", 3: "picnic-basket", 4: "maple-syrup" },
-    { 0: "canada-maple", 1: "canoe-pines", 3: "canada-maple" },
-    { 2: "canoe-pines" },
-    { 1: "orange-shirt", 4: "maple-harvest" },
-    { 1: "maple-harvest", 4: "maple-harvest" },
-    { 0: "remembrance-candle", 3: "maple-syrup", 5: "memorial-poppies" },
-    { 4: "boxing-day-gift" },
-  ];
-  const combinedArtwork = [
-    { 4: "ice-skates" }, {}, {}, {}, { 2: "victoria-crown" }, { 2: "canoe-pines" },
-    { 1: "canada-maple", 4: "canoe-pines" }, { 2: "canoe-pines" }, { 1: "orange-shirt" },
-    { 1: "maple-harvest" }, { 1: "remembrance-candle" }, { 4: "boxing-day-gift" },
-  ];
-  const placements = [[13, 9.3, 9, -5], [87, 9.3, 9, 5], [15, 90.3, 9.8, -6], [38, 90.3, 9.8, 3], [62, 90.3, 9.8, -3], [85, 90.3, 9.8, 6]];
   const chineseDate = new Intl.DateTimeFormat("en-US", { calendar: "chinese", timeZone: "UTC", month: "numeric", day: "numeric" });
   const hebrewDate = new Intl.DateTimeFormat("en-US", { calendar: "hebrew", timeZone: "UTC", month: "long", day: "numeric" });
+  const us = ["US"];
+  const ca = ["CA"];
+  const both = ["US", "CA"];
 
   function nthWeekday(year, month, weekday, occurrence) {
     const firstWeekday = new Date(year, month, 1).getDay();
@@ -72,80 +40,50 @@ globalThis.CalendarPresets = (() => {
     return null;
   }
 
-  function holidays(year, month, region = "us") {
-    region = model.holidayRegion(region);
-    const labor = { us: "Labor Day", ca: "Labour Day", both: "Labor / Labour Day" };
+  function holidays(year, month) {
     const dates = [
-      [[1, "New Year’s Day"]],
-      [[14, "Valentine’s Day"]],
+      [[1, "New Year’s Day", both], [nthWeekday(year, 0, 1, 3), "Martin Luther King Jr. Day", us]],
+      [[14, "Valentine’s Day"], [nthWeekday(year, 1, 1, 3), "Presidents’ Day", us]],
       [[17, "St. Patrick’s Day"]],
       [[22, "Earth Day"]],
-      [[nthWeekday(year, 4, 0, 2), "Mother’s Day"]],
-      [[nthWeekday(year, 5, 0, 3), "Father’s Day"]],
+      [[nthWeekday(year, 4, 0, 2), "Mother’s Day"], [mondayOnOrBefore(year, 4, 24), "Victoria Day", ca], [mondayOnOrBefore(year, 4, 31), "Memorial Day", us]],
+      [[14, "Flag Day"], [19, "Juneteenth", us], [nthWeekday(year, 5, 0, 3), "Father’s Day"]],
+      [[1, "Canada Day", ca], [4, "Independence Day", us]],
       [],
-      [],
-      [[nthWeekday(year, 8, 1, 1), labor[region]]],
-      [[31, "Halloween"]],
-      [],
-      [[24, "Christmas Eve"], [25, "Christmas Day"], [31, "New Year’s Eve"]],
+      [[nthWeekday(year, 8, 1, 1), "Labor Day", both], [30, "National Day for Truth and Reconciliation", ca]],
+      [[nthWeekday(year, 9, 1, 2), "Thanksgiving", ca], [nthWeekday(year, 9, 1, 2), "Columbus Day", us], [31, "Halloween"]],
+      [[11, "Remembrance Day", ca], [11, "Veterans Day", us], [nthWeekday(year, 10, 4, 4), "Thanksgiving", us]],
+      [[24, "Christmas Eve"], [25, "Christmas Day", both], [26, "Boxing Day", ca], [31, "New Year’s Eve"]],
     ][month];
-    if (region !== "ca") {
-      dates.push(...[
-        [[nthWeekday(year, 0, 1, 3), "Martin Luther King Jr. Day"]],
-        [[nthWeekday(year, 1, 1, 3), "Presidents’ Day"]],
-        [], [], [[mondayOnOrBefore(year, 4, 31), "Memorial Day"]],
-        [[14, "Flag Day"], [19, "Juneteenth"]],
-        [[4, "Independence Day"]], [], [],
-        [[nthWeekday(year, 9, 1, 2), "Columbus Day / Indigenous Peoples’ Day"]],
-        [[11, "Veterans Day"], [nthWeekday(year, 10, 4, 4), region === "both" ? "Thanksgiving (U.S.)" : "Thanksgiving"]],
-        [],
-      ][month]);
-    }
     const sunday = easter(year);
-    if (sunday.month === month) dates.push([sunday.day, "Easter Sunday", "easter-bunny"]);
-    if (region !== "us") {
-      dates.unshift(...[
-        [], [], [], [], [[mondayOnOrBefore(year, 4, 24), "Victoria Day"]], [],
-        [[1, "Canada Day"]], [], [[30, "National Day for Truth and Reconciliation"]],
-        [[nthWeekday(year, 9, 1, 2), region === "both" ? "Thanksgiving (Canada)" : "Thanksgiving"]],
-        [[11, "Remembrance Day"]], [[26, "Boxing Day"]],
-      ][month]);
-      const friday = new Date(Date.UTC(year, sunday.month, sunday.day - 2));
-      if (friday.getUTCMonth() === month) dates.push([friday.getUTCDate(), "Good Friday", "good-friday-lilies"]);
-    }
+    if (sunday.month === month) dates.push([sunday.day, "Easter Sunday"]);
+    const friday = new Date(Date.UTC(year, sunday.month, sunday.day - 2));
+    if (friday.getUTCMonth() === month) dates.push([friday.getUTCDate(), "Good Friday", ca]);
     if (month <= 1) {
       const lunar = findDay(year, month, chineseDate, "1", "1");
-      if (lunar) dates.push([lunar, "Lunar New Year", "lunar-lanterns"]);
+      if (lunar) dates.push([lunar, "Lunar New Year"]);
     }
     if (month >= 10) {
       const firstNight = findDay(year, month, hebrewDate, "Kislev", "24");
-      if (firstNight) dates.push([firstNight, "Hanukkah begins at sundown", "hanukkah-dreidel"]);
+      if (firstNight) dates.push([firstNight, "Hanukkah begins at sundown"]);
     }
     return dates.sort(([left], [right]) => left - right);
   }
 
-  function stickersForMonth(year, month, region = "us", events = holidays(year, month, region)) {
-    const stickers = artwork[month].slice();
-    const replacements = region === "ca" ? canadaArtwork[month] : region === "both" ? combinedArtwork[month] : {};
-    for (const [slot, sticker] of Object.entries(replacements)) stickers[slot] = sticker;
-    const movingHolidays = events.flatMap(([, , sticker]) => sticker ? [sticker] : []);
-    movingHolidays.forEach((sticker, index) => { stickers[3 - index] = sticker; });
-    return stickers;
-  }
-
-  function create(year, month, name = "", region = "us") {
-    const calendar = model.createCalendar(year, month, model.monthThemes[month], name);
-    calendar.holidayRegion = model.holidayRegion(region);
-    const events = holidays(year, month, calendar.holidayRegion);
-    for (const [day, name] of events) {
-      const key = model.dateKey(year, month, day);
-      const text = calendar.notes[key] ? `${calendar.notes[key].text}\n${name}` : name;
-      calendar.notes[key] = { text, accent: true };
+  function create(year, month, name = "", theme) {
+    const calendar = model.createCalendar(year, month, theme || model.monthThemes[month], name);
+    if (!theme) {
+      calendar.monthlyLayout = month;
+      calendar.objects = CalendarDesigns[month].art.map(([sticker, x, y, size, rotation]) =>
+        model.pageObject("sticker", { sticker, x, y, size, rotation, preset: true }));
     }
-    calendar.objects = stickersForMonth(year, month, calendar.holidayRegion, events).map((sticker, index) => {
-      const [x, y, size, rotation] = placements[index];
-      return model.pageObject("sticker", { sticker, x, y, size, rotation, preset: true });
-    });
+    if (theme === "plain") return calendar;
+    for (const [day, label, countries] of holidays(year, month)) {
+      const key = model.dateKey(year, month, day);
+      const note = calendar.notes[key] ||= { text: "", accent: true };
+      note.text = note.text ? `${note.text}\n${label}` : label;
+      if (countries) (note.federal ||= []).push({ label, countries });
+    }
     return calendar;
   }
 
@@ -155,5 +93,5 @@ globalThis.CalendarPresets = (() => {
     return { year, month };
   }
 
-  return { create, holidays, stickersForMonth, nextMonth };
+  return { create, holidays, nextMonth };
 })();

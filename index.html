@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="styles.css">
   <script defer src="vendor/htmx/htmx.min.js"></script>
   <script defer src="src/calendar.js"></script>
+  <script defer src="src/calendar-designs.js"></script>
   <script defer src="src/calendar-presets.js"></script>
   <script defer src="src/calendar-library.js"></script>
   <script defer src="src/windows-workspace.js"></script>
@@ -175,7 +176,6 @@
       <h2 id="months-title">Browse months</h2>
       <div class="gallery-fields">
         <label class="field">Year<input id="browse-year" type="number" min="1900" max="2199" step="1" required></label>
-        <label class="field">Holidays<select id="browse-holidays"></select></label>
       </div>
     </header>
     <div id="month-gallery" class="month-gallery"></div>
@@ -191,8 +191,7 @@
       <label class="field">Name on page<input id="new-name" maxlength="60" placeholder="Optional"></label>
       <div id="new-theme-field">
         <label class="field">Theme<select id="new-theme" aria-describedby="preset-hint"></select></label>
-        <label id="new-holidays-field" class="field">Holidays<select id="new-holidays"></select></label>
-        <p id="preset-hint" class="tool-note">The monthly preset includes holiday notes and artwork.</p>
+        <p id="preset-hint" class="tool-note">The monthly preset includes its own artwork and U.S. and Canadian holiday notes.</p>
       </div>
       <label class="check-field"><input id="reuse-layout" type="checkbox"> Reuse the open calendar’s layout, colors, and page items</label>
       <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button class="button primary">Create calendar</button></div>
@@ -201,6 +200,7 @@
   <dialog id="day-dialog" aria-labelledby="day-title">
     <form id="day-form">
       <h2 id="day-title"></h2>
+      <ul id="day-holidays" class="day-holidays" hidden></ul>
       <label class="field">Note<textarea id="day-note" rows="4" maxlength="240" placeholder="Birthday, appointment, or a reminder"></textarea></label>
       <label class="check-field"><input id="day-accent" type="checkbox"> Highlight this note</label>
       <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button class="button primary">Save note</button></div>
@@ -215,6 +215,10 @@
     <details id="regional-stickers" class="advanced-panel">
       <summary>U.S. and Canadian stickers</summary>
       <div id="regional-sticker-list" class="sticker-list"></div>
+    </details>
+    <details id="construction-stickers" class="advanced-panel">
+      <summary>Christmas Construction stickers</summary>
+      <div id="construction-sticker-list" class="sticker-list"></div>
     </details>
     <details id="all-stickers" class="advanced-panel">
       <summary>More stickers</summary>

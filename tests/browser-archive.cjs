@@ -10,9 +10,11 @@ const { setTimeout: pause } = require("node:timers/promises");
 const { promisify } = require("node:util");
 
 require("../src/calendar.js");
+require("../src/calendar-designs.js");
 require("../src/calendar-presets.js");
 const model = globalThis.CalendarModel;
 const presets = globalThis.CalendarPresets;
+const designs = globalThis.CalendarDesigns;
 const root = path.resolve(__dirname, "..");
 const url = pathToFileURL(path.join(root, "index.html")).href;
 const picture = path.join(root, "assets", "pumpkin.png");
@@ -243,7 +245,7 @@ async function main() {
   const legacy = JSON.stringify({ format: "calendar-studio", version: 1, calendar: original });
   assert.equal(model.readCalendar(legacy).notes["2026-11-26"].text, "Thanksgiving");
   assert.equal(model.readCalendar(legacy).scheme, "default");
-  assert.equal(model.readCalendar(legacy).holidayRegion, "us");
+  assert.equal(model.readCalendar(legacy).monthlyLayout, undefined);
   assert.equal(model.pageFormat(model.readCalendar(legacy)).label, "US Letter · Landscape");
   assert.equal(model.monthThemes.length, 12);
   assert.ok(model.monthThemes.every(theme => model.themeObjects(theme).length > 0));
@@ -256,31 +258,34 @@ async function main() {
   assert.equal(presets.create(2026, 10).notes["2026-11-26"].text, "Thanksgiving");
   assert.equal(presets.create(2026, 11).notes["2026-12-04"].text, "Hanukkah begins at sundown");
   assert.match(presets.create(2027, 11).notes["2027-12-24"].text, /Christmas Eve\nHanukkah/);
-  const canadianJuly = presets.create(2026, 6, "", "ca");
-  const combinedJuly = presets.create(2026, 6, "", "both");
-  assert.equal(canadianJuly.notes["2026-07-01"].text, "Canada Day");
-  assert.equal(canadianJuly.notes["2026-07-04"], undefined);
-  assert.equal(presets.create(2026, 6).notes["2026-07-01"], undefined);
-  assert.equal(combinedJuly.notes["2026-07-04"].text, "Independence Day");
-  assert.equal(combinedJuly.notes["2026-07-01"].text, "Canada Day");
-  assert.equal(presets.create(2024, 2, "", "ca").notes["2024-03-29"].text, "Good Friday");
-  assert.equal(presets.create(2026, 4, "", "ca").notes["2026-05-18"].text, "Victoria Day");
-  assert.equal(presets.create(2027, 4, "", "ca").notes["2027-05-24"].text, "Victoria Day");
-  assert.match(presets.create(2026, 8, "", "ca").notes["2026-09-30"].text, /Truth and Reconciliation/);
-  assert.match(presets.create(2026, 9, "", "both").notes["2026-10-12"].text, /^Thanksgiving \(Canada\)\n/);
-  assert.equal(presets.create(2026, 10, "", "both").notes["2026-11-26"].text, "Thanksgiving (U.S.)");
-  assert.equal(presets.create(2026, 10, "", "both").notes["2026-11-11"].text, "Remembrance Day\nVeterans Day");
-  assert.equal(presets.create(2026, 11, "", "both").notes["2026-12-25"].text, "Christmas Day");
-  assert.equal(presets.create(2026, 11, "", "ca").notes["2026-12-26"].text, "Boxing Day");
-  for (const region of Object.keys(model.holidayRegions)) {
-    for (let month = 0; month < 12; month++) {
-      const template = presets.create(2026, month, "", region);
-      assert.equal(template.objects.length, 6);
-      assert.ok(template.objects.every(item => existsSync(path.join(root, "assets", `${item.sticker}.png`))));
-      const reopened = model.readCalendar(model.writeCalendar(template).contents);
-      assert.equal(reopened.objects.length, 6);
-      assert.equal(reopened.holidayRegion, region);
+  const july = presets.create(2026, 6);
+  assert.deepEqual(july.notes["2026-07-01"].federal, [{ label: "Canada Day", countries: ["CA"] }]);
+  assert.deepEqual(july.notes["2026-07-04"].federal, [{ label: "Independence Day", countries: ["US"] }]);
+  assert.equal(presets.create(2024, 2).notes["2024-03-29"].text, "Good Friday");
+  assert.equal(presets.create(2026, 4).notes["2026-05-18"].text, "Victoria Day");
+  assert.equal(presets.create(2027, 4).notes["2027-05-24"].text, "Victoria Day");
+  assert.match(presets.create(2026, 8).notes["2026-09-30"].text, /Truth and Reconciliation/);
+  assert.deepEqual(presets.create(2026, 9).notes["2026-10-12"].federal, [
+    { label: "Thanksgiving", countries: ["CA"] }, { label: "Columbus Day", countries: ["US"] },
+  ]);
+  assert.deepEqual(presets.create(2026, 10).notes["2026-11-26"].federal, [{ label: "Thanksgiving", countries: ["US"] }]);
+  assert.equal(presets.create(2026, 10).notes["2026-11-11"].text, "Remembrance Day\nVeterans Day");
+  assert.deepEqual(presets.create(2026, 11).notes["2026-12-25"].federal, [{ label: "Christmas Day", countries: ["US", "CA"] }]);
+  assert.equal(presets.create(2026, 11).notes["2026-12-26"].text, "Boxing Day");
+  assert.equal(presets.create(2026, 1).notes["2026-02-14"].federal, undefined);
+  assert.equal(new Set(designs.map(design => design.grid.join(","))).size, 12);
+  const usedStickers = new Set();
+  for (let month = 0; month < 12; month++) {
+    const template = presets.create(2026, month);
+    assert.ok(template.objects.length >= 4);
+    for (const item of template.objects) {
+      assert.ok(!usedStickers.has(item.sticker), `Repeated monthly sticker: ${item.sticker}`);
+      assert.ok(existsSync(path.join(root, "assets", `${item.sticker}.png`)));
+      usedStickers.add(item.sticker);
     }
+    const reopened = model.readCalendar(model.writeCalendar(template).contents);
+    assert.equal(reopened.monthlyLayout, month);
+    assert.deepEqual({ ...reopened.notes }, template.notes);
   }
   assert.throws(() => model.readCalendar(legacy.replace('"version":1', '"version":99')));
   const savedPreset = { ...original, scheme: "winter", colors: { grid: "#695a80" } };
@@ -574,13 +579,13 @@ async function main() {
 
       await ui.click("#new-calendar");
       await ui.fill("#new-month", "9", true);
-      assert.equal(await ui.evaluate("document.getElementById('new-theme').selectedOptions[0].textContent"), "Monthly preset · Halloween");
+      assert.equal(await ui.evaluate("document.getElementById('new-theme').selectedOptions[0].textContent"), "Monthly preset · Pumpkin Patch");
       await ui.click("#new-form .primary");
       assert.equal(await ui.evaluate("document.querySelector('.paper-content').dataset.theme"), "halloween");
       await ui.click("#format-panel summary");
       await ui.fill("#paper-size", "a4", true);
       await ui.click("#appearance-panel summary");
-      for (const theme of ["winter", "hearts", "spring", "summer", "halloween"]) {
+      for (const theme of ["winter", "hearts", "spring", "summer", "construction", "halloween"]) {
         await ui.click(`#appearance-panel [data-theme="${theme}"]`);
         const fits = await ui.evaluate(`(async () => {
           const paper = document.getElementById("paper");
@@ -644,35 +649,39 @@ async function main() {
       const july1 = "document.querySelector('[data-date=\"2027-07-01\"] .date-note')?.textContent";
       const july = '#month-gallery [data-month="6"]';
       await ui.click("#browse-months");
-      assert.equal(await ui.evaluate("document.getElementById('browse-holidays').value"), "us");
-      await ui.fill("#browse-holidays", "ca", true);
-      await ui.click(july);
-      assert.equal(await ui.evaluate(july1), "Canada Day");
-      assert.equal(await ui.evaluate(july4), undefined);
-      await ui.fill("#name", "Canadian July", true);
-      await ui.click("#browse-months");
-      assert.equal(await ui.evaluate("document.getElementById('browse-holidays').value"), "ca");
-      await ui.fill("#browse-holidays", "both", true);
+      assert.equal(await ui.evaluate("document.querySelector('#months-dialog select')"), null);
       await ui.click(july);
       assert.equal(await ui.evaluate(july1), "Canada Day");
       assert.equal(await ui.evaluate(july4), "Independence Day");
-      assert.equal(await ui.evaluate("document.getElementById('name').value"), "");
-      const dualFile = await saveRelease(ui, directory, "July-2027-Summer days-US-and-Canada");
-      assert.equal(dualFile.calendar.holidayRegion, "both");
+      assert.equal(await ui.evaluate("document.querySelector('[data-date=\"2027-07-01\"] .holiday-line').dataset.countries"), "CA");
+      assert.equal(await ui.evaluate("document.querySelector('[data-date=\"2027-07-04\"] .holiday-line').dataset.countries"), "US");
+      await ui.click('[data-date="2027-07-01"]');
+      assert.equal(await ui.evaluate("document.querySelector('#day-holidays li').dataset.countries"), "CA");
+      await ui.fill("#day-note", "Canada Day\nFamily picnic");
+      await ui.click("#day-form .primary");
+      await ui.fill("#name", "Our July", true);
+      const dualFile = await saveRelease(ui, directory, "July-2027-Our-July");
+      assert.equal(dualFile.calendar.monthlyLayout, 6);
+      assert.equal(dualFile.calendar.notes["2027-07-01"].text, "Canada Day\nFamily picnic");
+      assert.equal(dualFile.calendar.notes["2027-07-01"].federal[0].countries[0], "CA");
       await ui.click("#browse-months");
-      await ui.fill("#browse-holidays", "ca", true);
       await ui.click(july);
-      assert.equal(await ui.evaluate("document.getElementById('name').value"), "Canadian July");
+      assert.equal(await ui.evaluate("document.getElementById('name').value"), "Our July");
       await ui.click("#items-mode");
       await ui.click("#add-sticker");
-      await ui.click("#regional-stickers summary");
-      await ui.click('#regional-sticker-list button:has(img[src$="orange-shirt.png"])');
-      assert.equal(await ui.evaluate('document.querySelector(\'.paper .page-object.selected img[src$="orange-shirt.png"]\').decode().then(() => true)'), true);
+      await ui.click("#construction-stickers summary");
+      assert.equal(await ui.evaluate("document.querySelectorAll('#construction-sticker-list button').length"), 8);
+      await ui.click('#construction-sticker-list button:has(img[src$="construction-crane.png"])');
+      assert.equal(await ui.evaluate('document.querySelector(\'.paper .page-object.selected img[src$="construction-crane.png"]\').decode().then(() => true)'), true);
       await ui.click("#new-calendar");
-      assert.equal(await ui.evaluate("document.getElementById('new-holidays').value"), "ca");
       assert.equal(await ui.evaluate("document.getElementById('new-month').value"), "7");
-      await ui.click("#new-dialog [data-close]");
-      console.log("PASS — Canadian and combined holiday dates, separate drafts, save format, and next-month inheritance");
+      assert.equal(await ui.evaluate("document.querySelector('#new-holidays')"), null);
+      await ui.fill("#new-month", "11", true);
+      await ui.fill("#new-theme", "construction", true);
+      await ui.click("#new-form .primary");
+      assert.equal(await ui.evaluate("document.querySelectorAll('.paper img[src*=\"construction-\"]').length"), 8);
+      assert.equal(await ui.evaluate("document.querySelector('[data-date=\"2027-12-25\"] .holiday-line').dataset.countries"), "US·CA");
+      console.log("PASS — one shared calendar, federal badges, editable and saved notes, and Christmas Construction");
     }, { reducedMotion: true });
 
     await withBrowser(directory, "working-folder-profile", async ui => {

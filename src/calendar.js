@@ -4,11 +4,12 @@ globalThis.CalendarModel = (() => {
   const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const themes = {
     plain: "Plain", winter: "Winter", hearts: "Valentine", spring: "Spring garden", summer: "Summer days",
-    woodland: "Woodland", halloween: "Halloween", christmas: "Christmas", dotted: "Dotted",
+    woodland: "Woodland", halloween: "Halloween", christmas: "Christmas", construction: "Christmas Construction", dotted: "Dotted",
   };
   const monthThemes = ["winter", "hearts", "spring", "spring", "spring", "summer", "summer", "summer", "woodland", "halloween", "woodland", "christmas"];
   const years = { first: 1900, last: 2199 };
-  const holidayRegions = { us: "United States", ca: "Canada", both: "U.S. + Canada" };
+  const countries = { US: "United States", CA: "Canada" };
+  const legacyEditions = { ca: "Canada", both: "U.S. + Canada" };
   const paperSizes = {
     letter: { name: "US Letter", short: 8.5, long: 11 },
     a4: { name: "A4", short: 210 / 25.4, long: 297 / 25.4 },
@@ -31,13 +32,25 @@ globalThis.CalendarModel = (() => {
     woodland: palettes.harvest,
     dotted: { ink: "#373034", year: "#373034", grid: "#65575b", weekdays: "#ffffff", highlight: "#a64030" },
     christmas: palettes.festive,
+    construction: { ink: "#263431", year: "#bb561e", grid: "#83988d", weekdays: "#e5eddf", highlight: "#9a3b24" },
     plain: { ...palettes.mono, highlight: "#a64030" },
+  };
+  const monthColors = {
+    5: { ink: "#284536", year: "#a13350", grid: "#88a396", weekdays: "#e7f0df", highlight: "#8d3451" },
+    6: { ink: "#233751", year: "#aa3a39", grid: "#8d9ab0", weekdays: "#edf0f6", highlight: "#953539" },
+    7: { ink: "#263f48", year: "#2b7782", grid: "#82a9ae", weekdays: "#eef0d9", highlight: "#a24b2b" },
   };
   const regionalStickers = {
     "canada-maple": "Canada Day maple leaf", "victoria-crown": "Victoria Day crown", "orange-shirt": "Orange Shirt Day",
     "boxing-day-gift": "Boxing Day gift", "maple-harvest": "Canadian harvest basket", "ice-skates": "Ice skates and scarf",
     "maple-syrup": "Maple syrup", "remembrance-candle": "Remembrance Day candle", "good-friday-lilies": "Good Friday lilies",
     "parade-bunting": "U.S. parade bunting", "picnic-basket": "Summer picnic basket", "canoe-pines": "Canoe and pine",
+  };
+  const constructionStickers = {
+    "construction-wreath": "Gear wreath", "construction-snowman": "Hard-hat snowman",
+    "construction-excavator": "Excavator with a present", "construction-dump-truck": "Gift-filled dump truck",
+    "construction-crane": "Crane with a Christmas tree", "construction-gears": "Toy bricks and gears",
+    "construction-workshop": "Snowy workshop", "construction-pulley": "Holiday pulley and baubles",
   };
   const stickers = {
     leaves: "Fall leaves", pumpkin: "Pumpkin", hedgehog: "Hedgehog", squirrel: "Squirrel", turkey: "Turkey",
@@ -50,7 +63,12 @@ globalThis.CalendarModel = (() => {
     "easter-bunny": "Easter bunny and eggs", "earth-day": "Earth Day globe", "mothers-day": "Mother’s Day flowers", "memorial-poppies": "Remembrance poppies",
     "fathers-day": "Father’s Day gift", "juneteenth-star": "Juneteenth star", "independence-fireworks": "Independence Day fireworks", "school-backpack": "Back-to-school backpack",
     "labor-day": "Labor Day tools", "veterans-day": "Veterans Day remembrance", "lunar-lanterns": "Lunar New Year lanterns", "hanukkah-dreidel": "Hanukkah dreidel and gelt",
+    "winter-snowflake": "Snowflake and pine", "winter-cocoa": "Winter cocoa", "love-letter": "Love letter",
+    "spring-rain-boots": "Spring rain boots", "garden-watering-can": "Watering can and sprout", "june-strawberries": "June strawberries",
+    "june-fireflies": "Firefly jar", "july-lemonade": "July lemonade", "august-sandcastle": "Summer sandcastle",
+    "september-sunflower": "Sunflowers", "halloween-moon": "Halloween moon and bats", "november-pie": "Pumpkin pie",
     ...regionalStickers,
+    ...constructionStickers,
   };
   const christmasId = "december-2026-christmas";
   const uid = () => globalThis.crypto.randomUUID();
@@ -74,7 +92,8 @@ globalThis.CalendarModel = (() => {
   }
 
   function colorsFor(calendar) {
-    const base = themeColors[calendar.theme];
+    const override = monthColors[calendar.monthlyLayout];
+    const base = override ? { ...themeColors[calendar.theme], ...override } : themeColors[calendar.theme];
     if (calendar.scheme === "custom") return { ...base, ...calendar.colors };
     return palettes[calendar.scheme] || base;
   }
@@ -87,8 +106,14 @@ globalThis.CalendarModel = (() => {
     return { paperSize, orientation, width, height, label: `${name} · ${orientations[orientation]}` };
   }
 
-  function holidayRegion(value) {
-    return typeof value === "string" && Object.hasOwn(holidayRegions, value) ? value : "us";
+  function federalMarks(note, text = note?.text) {
+    if (!Array.isArray(note?.federal) || typeof text !== "string") return [];
+    const lines = new Set(text.split(/\r?\n/));
+    return note.federal.flatMap(mark => {
+      if (typeof mark?.label !== "string" || !lines.has(mark.label) || !Array.isArray(mark.countries)) return [];
+      const codes = Object.keys(countries).filter(code => mark.countries.includes(code));
+      return codes.length ? [{ label: mark.label, countries: codes }] : [];
+    });
   }
 
   const themeStickers = {
@@ -132,6 +157,12 @@ globalThis.CalendarModel = (() => {
       ["christmas-cottage", 67.5, 89.3, 14, -2], ["christmas-snowman", 82.5, 88.7, 10.5, 4],
       ["christmas-holly", 92.5, 91, 8, 15],
     ],
+    construction: [
+      ["construction-wreath", 13, 9.9, 9.7, 0], ["construction-snowman", 87, 9.8, 9.7, 0],
+      ["construction-excavator", 10.8, 89.8, 14, 0], ["construction-dump-truck", 27.5, 90.7, 12.9, 0],
+      ["construction-crane", 45.9, 89.8, 15, 0], ["construction-gears", 61.3, 91, 11.8, 0],
+      ["construction-workshop", 76.8, 90.3, 13.2, 0], ["construction-pulley", 91.2, 91.1, 10.2, 0],
+    ],
   };
 
   function themeObjects(theme) {
@@ -144,7 +175,7 @@ globalThis.CalendarModel = (() => {
   }
 
   function createCalendar(year, month, theme, name = "") {
-    return { id: uid(), year, month, theme, name, weekStart: 0, scheme: "default", paperSize: "letter", orientation: "landscape", holidayRegion: "us", notes: {}, objects: themeObjects(theme) };
+    return { id: uid(), year, month, theme, name, weekStart: 0, scheme: "default", paperSize: "letter", orientation: "landscape", notes: {}, objects: themeObjects(theme) };
   }
 
   function christmasCalendar() {
@@ -175,6 +206,8 @@ globalThis.CalendarModel = (() => {
     for (const [key, note] of Object.entries(value.notes)) {
       if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(key) || typeof note?.text !== "string") invalid();
       notes[key] = { text: note.text.slice(0, 240), accent: note.accent === true };
+      const federal = federalMarks(note, notes[key].text);
+      if (federal.length) notes[key].federal = federal;
     }
 
     const objects = value.objects.map(item => {
@@ -197,8 +230,11 @@ globalThis.CalendarModel = (() => {
       id: uid(), year: value.year, month: value.month, theme: value.theme,
       name: typeof value.name === "string" ? value.name.slice(0, 60) : "",
       weekStart: value.weekStart, notes, objects, scheme: Object.hasOwn(schemes, value.scheme) ? value.scheme : "default",
-      paperSize, orientation, holidayRegion: holidayRegion(value.holidayRegion),
+      paperSize, orientation,
     };
+    if (isInteger(value.monthlyLayout, 0, 11)) calendar.monthlyLayout = value.monthlyLayout;
+    // Preserve the label of an already-saved regional edition in Calendar history.
+    if (value.holidayRegion === "ca" || value.holidayRegion === "both") calendar.holidayRegion = value.holidayRegion;
     if (value.colors && typeof value.colors === "object") {
       calendar.colors = Object.fromEntries(Object.keys(colorFields).flatMap(key => {
         const color = value.colors?.[key];
@@ -229,12 +265,11 @@ globalThis.CalendarModel = (() => {
     delete snapshot.releaseSavedAt;
     delete snapshot.recoveredCopy;
     delete snapshot.monthPreset;
-    const edition = { ca: "-Canada", both: "-US-and-Canada" }[holidayRegion(calendar.holidayRegion)] || "";
     return {
-      filename: `${months[calendar.month]}-${calendar.year}-${label}${edition}_${stamp}.calendar`,
+      filename: `${months[calendar.month]}-${calendar.year}-${label}_${stamp}.calendar`,
       contents: JSON.stringify({ format: "calendar-studio", version: 1, savedAt, calendar: snapshot }),
     };
   }
 
-  return { months, themes, monthThemes, years, paperSizes, orientations, pageFormat, holidayRegions, holidayRegion, stickers, regionalStickers, schemes, colorFields, colorsFor, monthGrid, dateKey, pageObject, themeObjects, createCalendar, starterCalendars, christmasId, christmasCalendar, clamp, readCalendar, writeCalendar };
+  return { months, themes, monthThemes, years, paperSizes, orientations, pageFormat, countries, legacyEditions, federalMarks, stickers, regionalStickers, constructionStickers, schemes, colorFields, colorsFor, monthGrid, dateKey, pageObject, themeObjects, createCalendar, starterCalendars, christmasId, christmasCalendar, clamp, readCalendar, writeCalendar };
 })();
