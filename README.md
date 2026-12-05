@@ -12,13 +12,20 @@ Open [index.html](index.html) in Chrome or Edge. The editor runs from local file
 
 ## Keep old releases
 
-Use **Save file** any time you want to keep a draft or a final release. Each download is a timestamped `.calendar` file with that calendar’s notes, layout, and photos. The filename uses UTC. Keep the files you want in a folder of your choice. Use **Open file** to reopen either version as its own editable calendar. The calendar picker shows the saved time in your local time zone for imported releases.
+Use **Save file** any time you want to keep a draft or a final release. Each download is a timestamped `.calendar` file with that calendar’s notes, layout, and photos. The filename uses UTC. Use **Open file** to reopen any release as its own editable calendar. The calendar picker shows the saved time in your local time zone for imported releases.
 
-Autosave keeps the current library in this browser profile. Download a file to preserve a particular version or move it to another computer. The local Git repository tracks versions of the editor itself. The project ignores `.calendar` files so calendar contents and personal photos stay separate from the source history.
+Autosave keeps the current library in this browser profile. To keep a release in Git, put the downloaded `.calendar` file in `releases/` and commit it. Keep any original photos you want to version in [`assets/photos/`](assets/photos/README.md) and commit those files too. The browser handles editing and exporting. Git records the files you choose to commit.
+
+You can try **Open file** with the [archived November Woodland starter](releases/November-2026-Woodland_2026-12-05_15-50-20-072Z.calendar).
+
+```sh
+git add -- releases/ assets/photos/
+git commit -m "Save calendar release and photos"
+```
 
 ## Verify locally
 
-Run `node tests/browser-archive.cjs` with Node.js 22 or later and Chrome or Edge installed. The test uses temporary browser profiles and blocks web requests. It exercises downloads, physical pointer dragging, two imported releases, browser reload, and one-page Letter PDF rendering. Set `CALENDAR_BROWSER_PATH` if your browser is installed in a different location.
+Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome or Edge installed. The test uses temporary browser profiles and blocks web requests. It exercises downloads, physical pointer dragging, two releases recovered from Git, browser reload, and one-page Letter PDF rendering. Set `CALENDAR_BROWSER_PATH` if your browser is installed in a different location.
 
 ## Project files
 

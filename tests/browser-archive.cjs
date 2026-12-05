@@ -5,13 +5,16 @@ const { existsSync } = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { spawn } = require("node:child_process");
+const { execFile, spawn } = require("node:child_process");
 const { setTimeout: pause } = require("node:timers/promises");
+const { promisify } = require("node:util");
 
 require("../calendar.js");
 const model = globalThis.CalendarModel;
 const root = path.resolve(__dirname, "..");
 const url = pathToFileURL(path.join(root, "index.html")).href;
+const picture = path.join(root, "assets", "pumpkin.png");
+const runFile = promisify(execFile);
 const browserPath = [
   process.env.CALENDAR_BROWSER_PATH,
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -150,6 +153,33 @@ async function saveRelease(ui, directory) {
   });
 }
 
+async function recoverFromGit(directory, releases) {
+  const repo = path.join(directory, "git-archive");
+  const archive = path.join(repo, "releases");
+  const photos = path.join(repo, "assets", "photos");
+  await fs.mkdir(archive, { recursive: true });
+  await fs.mkdir(photos, { recursive: true });
+  await fs.copyFile(path.join(root, ".gitignore"), path.join(repo, ".gitignore"));
+  await fs.copyFile(picture, path.join(photos, "pumpkin.png"));
+  for (const release of releases) await fs.copyFile(release.filepath, path.join(archive, path.basename(release.filepath)));
+  const git = async (...args) => (await runFile("git", args, { cwd: repo, encoding: "buffer" })).stdout;
+  await git("init", "-q");
+  await git("add", "--", ".gitignore", "releases/", "assets/photos/");
+  await git("-c", "user.name=Calendar Test", "-c", "user.email=test@localhost", "-c", "commit.gpgsign=false", "commit", "-qm", "Archive calendar drafts and original photo");
+  assert.deepEqual(await git("show", "HEAD:assets/photos/pumpkin.png"), await fs.readFile(picture));
+
+  const restored = path.join(directory, "restored");
+  await fs.mkdir(restored);
+  return Promise.all(releases.map(async release => {
+    const filename = path.basename(release.filepath);
+    const contents = await git("show", `HEAD:releases/${filename}`);
+    assert.deepEqual(contents, await fs.readFile(release.filepath));
+    const filepath = path.join(restored, filename);
+    await fs.writeFile(filepath, contents);
+    return { ...release, filepath };
+  }));
+}
+
 async function main() {
   assert.ok(browserPath, "Install Chrome or Edge or set CALENDAR_BROWSER_PATH.");
   const november = model.monthGrid(2026, 10, 0);
@@ -184,7 +214,7 @@ async function main() {
       await ui.click("#redo");
       assert.equal(await ui.evaluate(note), "Draft release\nBring pie");
 
-      await ui.loadFile("#photo-input", path.join(root, "assets", "pumpkin.png"));
+      await ui.loadFile("#photo-input", picture);
       await until("imported image", () => ui.evaluate(`Boolean(${photo})`));
       const start = await ui.evaluate(`(async () => {
         const image = ${photo};
@@ -216,9 +246,11 @@ async function main() {
       console.log("PASS — file-based app with web requests blocked, both layouts, note editing, undo/redo, image dragging and rotation, two downloads, and autosave after reload");
     });
 
+    const restored = await recoverFromGit(directory, [second, first]);
+    console.log("PASS — Git stored both calendar downloads and the original picture byte for byte");
     await withBrowser(directory, "restore-profile", async ui => {
       assert.equal(await ui.evaluate(note), undefined);
-      for (const [index, release] of [second, first].entries()) {
+      for (const [index, release] of restored.entries()) {
         const expectedPhoto = release.calendar.objects.find(item => item.type === "photo");
         const copies = 3 + index;
         await ui.loadFile("#file-input", release.filepath);
