@@ -8,6 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
   <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"historyEnabled":false,"historyCacheSize":0,"includeIndicatorStyles":false}'>
   <title>Calendar Studio</title>
+  <link rel="icon" type="image/png" href="assets/brand/calendar-studio.png">
   <link rel="stylesheet" href="styles.css">
   <script defer src="vendor/htmx/htmx.min.js"></script>
   <script defer src="src/calendar.js"></script>
@@ -34,7 +35,7 @@
     </div>
   </div>
   <header class="topbar" inert>
-    <a class="brand" href="#workspace"><span class="brand-mark" aria-hidden="true"></span> Calendar Studio</a>
+    <a class="brand" href="#workspace"><img class="brand-mark" src="assets/brand/calendar-studio.png" width="36" height="36" alt=""> Calendar Studio</a>
     <div class="top-actions">
       <button id="choose-folder" class="button">Calendar folder</button>
       <button id="open-file" class="button">Open file</button>

@@ -2,6 +2,10 @@
 
 Download the ZIP from the GitHub release, extract it, and open [index.html](index.html) in Chrome or Edge. The editor runs from local files in the browser and works offline. It needs no app server, installation, or account. Keep the extracted folder together when moving it to another computer.
 
+## Windows shortcuts
+
+Run [Install-CalendarStudio.ps1](Install-CalendarStudio.ps1) from the extracted project to install or update the app for your Windows account. The installer puts the app in `%LOCALAPPDATA%\Programs\Calendar Studio` and adds **Calendar Studio** to the Start menu and desktop. Both shortcuts open the local editor in a Chrome or Edge app window. To pin it, right-click **Calendar Studio** in Start and choose **Pin to Start**.
+
 ## Keep the app and your calendars separate
 
 Click **Calendar folder** and choose a location outside the extracted Studio folder, such as Documents. Studio creates a **Calendar Files** folder there with a **Photos** folder for original pictures. You can also select an existing **Calendar Files** folder. Studio remembers the choice in your browser profile.
@@ -43,11 +47,19 @@ Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome o
 - `styles.css` defines both the editor and the print layout.
 - `vendor/htmx/` contains [HTMX 2.0.11](https://github.com/bigskysoftware/htmx/releases/tag/v2.0.11) and its [0BSD license](vendor/htmx/LICENSE). The editor loads this local copy and uses no HTMX requests.
 - `assets/` contains original fall and Christmas sticker PNGs. The built-in image generator made transparent watercolor and colored-pencil sticker sheets, which were split into individual files for the editor. Christmas illustrations are in `assets/christmas-*.png`.
+- [`assets/brand/`](assets/brand/) contains the app logo and the Windows shortcut icon. The logo was made with the built-in image generator and packaged in seven Windows icon sizes.
 
 <details>
 <summary>Sticker artwork prompt</summary>
 
 > Create one transparent PNG sticker sheet for a printable family calendar, original hand-drawn children's-book clip art. Reference photos in conversation are mood only. Exactly ten separate compact stickers, five columns by two rows on a landscape sheet, equal cells, with ample fully transparent gutters and no objects crossing cell boundaries. Top row left to right: red and golden autumn maple leaf and olive sprig cluster; smiling squat orange pumpkin with tiny boots; smiling warm brown hedgehog holding a russet leaf; red squirrel holding an acorn; friendly little turkey with rust-orange fanned feathers. Bottom row left to right: small cozy autumn gnome in floppy mustard cap with a cream beard; pair of knitted orange patterned socks; green vintage pickup truck carrying three pumpkins; loose wreath of yellow and orange autumn leaves with open transparent middle; two acorns with a little olive sprig. Each group centered exactly in its slot, no labels or text, no frames, no calendar, no paper or shadows across cells. Cozy watercolor and colored pencil texture, bold readable silhouettes, deep cocoa ink accents, warm orange, terracotta and sage, genuine transparent background. Each sticker will be cropped as a separate movable object.
+
+</details>
+
+<details>
+<summary>App logo prompt</summary>
+
+> Design one polished original Windows app icon for Calendar Studio, an offline tool for building printable monthly calendars. A bold front-facing warm ivory calendar page with two small rounded binder tabs, on a deep evergreen rounded-square base. The date grid is suggested by four large interlocking toy-block shapes, in warm terracotta, golden ochre, and pale mint, with one or two subtle circular studs. Crisp graphic silhouettes, even margins, minimal detail, slight soft dimension inside the badge only, easy to recognize as a calendar even at 16 pixels. Center the compact square badge, nearly filling the canvas with a small uniform genuinely transparent margin. No text, numerals, lettering, external shadows, separate objects, trademarked designs, or opaque background outside the badge. Output one square icon on true transparent alpha.
 
 </details>
 

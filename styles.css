@@ -42,9 +42,7 @@ h1, h2, p { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .loading-piece { animation: none; } }
 .topbar { min-height: 68px; padding: 12px max(22px, calc((100% - 1440px) / 2)); display: flex; gap: 16px; flex-wrap: wrap; align-items: center; justify-content: space-between; background: #fffdfa; border-bottom: 1px solid var(--line); }
 .brand { display: flex; gap: 11px; align-items: center; color: inherit; text-decoration: none; font: 700 23px Georgia, serif; letter-spacing: -.35px; }
-.brand-mark { position: relative; display: inline-block; width: 31px; height: 30px; border: 2px solid #a95a36; border-radius: 7px; background: #fae7d6; }
-.brand-mark::before { content: ""; position: absolute; inset: 5px 0 auto; border-bottom: 2px solid #a95a36; }
-.brand-mark::after { content: ""; position: absolute; top: 12px; left: 6px; width: 3px; height: 3px; border-radius: 50%; background: #a95a36; box-shadow: 6px 0 #a95a36, 12px 0 #a95a36, 0 6px #a95a36, 6px 6px #a95a36, 12px 6px #a95a36; }
+.brand-mark { display: block; flex: 0 0 36px; object-fit: contain; }
 .top-actions, .history-actions, .dialog-actions { display: flex; gap: 8px; align-items: center; }
 .top-actions { flex-wrap: wrap; }
 .button { min-height: 36px; border: 1px solid #e1d5c7; border-radius: 8px; background: #fffdfa; padding: 6px 12px; font-size: .85rem; line-height: 1.2; font-weight: 600; white-space: nowrap; }
