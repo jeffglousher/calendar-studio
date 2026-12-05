@@ -5,7 +5,19 @@
   const byId = id => document.getElementById(id);
   const paper = byId("paper");
   const historyByCalendar = new Map();
-  const themeButtons = [...document.querySelectorAll("[data-theme]")];
+  const themeButtons = Object.entries(model.themes).map(([id, name]) => {
+    const button = element("button", "style-choice", name);
+    button.type = "button";
+    button.dataset.theme = id;
+    const swatch = element("span", `style-preview ${id}`);
+    swatch.setAttribute("aria-hidden", "true");
+    const colors = model.colorsFor({ theme: id });
+    swatch.style.setProperty("--swatch-line", colors.grid);
+    swatch.style.setProperty("--swatch-fill", colors.weekdays);
+    button.prepend(swatch);
+    byId("theme-choices").append(button);
+    return button;
+  });
   const colorInputs = new Map();
   const releaseDate = new Intl.DateTimeFormat(undefined, {
     year: "2-digit", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 3,
@@ -84,31 +96,26 @@
 
   function renderSelection() {
     const items = current().objects;
-    if (!selected()) selectedId = "";
     const item = selected();
-    const focusedLayer = document.activeElement.dataset.layerId;
-    byId("selection").hidden = !items.length;
-    byId("item-list-title").textContent = `Item list (${items.length})`;
-    const rows = items.slice().reverse().map((layer, index) => {
-      const row = element("li");
-      const button = element("button", "layer-item", itemLabel(layer));
-      button.type = "button";
-      button.dataset.layerId = layer.id;
-      button.setAttribute("aria-pressed", String(layer.id === selectedId));
-      if (items.length > 1) {
-        const order = index === 0 ? "Front" : index === items.length - 1 ? "Back" : `${index + 1} of ${items.length}`;
-        button.append(element("small", "", order));
-      }
-      row.append(button);
-      return row;
-    });
-    byId("layers").replaceChildren(...rows);
-    if (focusedLayer) {
-      const button = byId("layers").querySelector(`[data-layer-id="${CSS.escape(focusedLayer)}"]`);
-      button?.focus({ preventScroll: true });
+    byId("item-browser").hidden = Boolean(item);
+    byId("object-controls").hidden = !item;
+    if (!item) {
+      selectedId = "";
+      byId("empty-items").hidden = Boolean(items.length);
+      byId("layers").replaceChildren(...items.slice().reverse().map((layer, index) => {
+        const row = element("li");
+        const button = element("button", "layer-item", itemLabel(layer));
+        button.type = "button";
+        button.dataset.layerId = layer.id;
+        if (items.length > 1) {
+          const order = index === 0 ? "Front" : index === items.length - 1 ? "Back" : `${index + 1} of ${items.length}`;
+          button.append(element("small", "", order));
+        }
+        row.append(button);
+        return row;
+      }));
+      return;
     }
-    showItemTools();
-    if (!item) return;
     byId("selected-item").textContent = itemLabel(item);
     byId("size").value = item.size;
     byId("rotation").value = item.rotation;
@@ -121,15 +128,15 @@
     byId("lower").disabled = items[0] === item;
   }
 
-  function showItemTools() {
-    const hasSelection = Boolean(selected());
-    const listing = byId("layers-panel").open;
-    byId("object-controls").hidden = !hasSelection || listing;
-    byId("edit-selected").hidden = !hasSelection || listing;
-    byId("adjust-layer").hidden = !hasSelection;
+  function showEditor(items) {
+    byId("calendar-settings").hidden = items;
+    byId("page-items").hidden = !items;
+    byId("settings-mode").setAttribute("aria-pressed", String(!items));
+    byId("items-mode").setAttribute("aria-pressed", String(items));
   }
 
   function selectItem(id) {
+    if (id) showEditor(true);
     if (selectedId === id) return;
     selectedId = id;
     for (const node of paper.querySelectorAll(".page-object")) {
@@ -149,6 +156,9 @@
     byId("year").value = calendar.year;
     byId("name").value = calendar.name;
     byId("week-start").value = calendar.weekStart;
+    const format = model.pageFormat(calendar);
+    byId("paper-size").value = format.paperSize;
+    byId("orientation").value = format.orientation;
     for (const button of themeButtons) button.setAttribute("aria-pressed", String(button.dataset.theme === calendar.theme));
     byId("scheme").value = calendar.scheme || "default";
     byId("theme-summary").textContent = `Theme · ${model.themes[calendar.theme]}`;
@@ -164,7 +174,7 @@
   function activate(calendar, changed) {
     activeId = calendar.id;
     selectedId = "";
-    byId("layers-panel").open = false;
+    showEditor(false);
     render();
     persist(changed, true);
   }
@@ -176,8 +186,9 @@
 
   function addObjects(items) {
     selectedId = items.at(-1).id;
-    byId("layers-panel").open = false;
+    showEditor(true);
     commit(calendar => calendar.objects.push(...items));
+    byId("selected-item").focus();
   }
 
   function editObject(values, refresh = render) {
@@ -249,8 +260,11 @@
   }
 
   for (const id of ["month", "new-month"]) byId(id).append(...model.months.map((month, index) => new Option(month, index)));
-  byId("new-theme").append(...Object.entries(model.themes).map(([id, label]) => new Option(label, id)));
+  const suggestedTheme = new Option("", "");
+  byId("new-theme").append(suggestedTheme, ...Object.entries(model.themes).map(([id, label]) => new Option(label, id)));
   byId("scheme").append(...Object.entries(model.schemes).map(([id, label]) => new Option(label, id)));
+  byId("paper-size").append(...Object.entries(model.paperSizes).map(([id, size]) => new Option(size.name, id)));
+  byId("orientation").append(...Object.entries(model.orientations).map(([id, label]) => new Option(label, id)));
   for (const [key, name] of Object.entries(model.colorFields)) {
     const label = element("label", "page-color", name);
     const input = element("input");
@@ -284,6 +298,8 @@
   });
   byId("name").addEventListener("change", event => commit(calendar => { calendar.name = event.target.value.trim(); }));
   byId("week-start").addEventListener("change", event => commit(calendar => { calendar.weekStart = Number(event.target.value); }));
+  byId("paper-size").addEventListener("change", event => commit(calendar => { calendar.paperSize = event.target.value; }));
+  byId("orientation").addEventListener("change", event => commit(calendar => { calendar.orientation = event.target.value; }));
   byId("scheme").addEventListener("change", event => commit(calendar => {
     const scheme = event.target.value;
       if (scheme === "custom" && !calendar.colors) calendar.colors = { ...model.colorsFor(calendar) };
@@ -300,13 +316,20 @@
     });
   }
 
+  function updateSuggestedTheme() {
+    const month = Number(byId("new-month").value);
+    suggestedTheme.textContent = `Suggested · ${model.themes[model.monthThemes[month]]}`;
+  }
+
+  byId("new-month").addEventListener("change", updateSuggestedTheme);
   byId("new-calendar").addEventListener("click", () => {
     if (!current()) return;
     const now = new Date();
     byId("new-month").value = now.getMonth();
     byId("new-year").value = now.getFullYear();
     byId("new-name").value = "";
-    byId("new-theme").value = "plain";
+    updateSuggestedTheme();
+    byId("new-theme").value = "";
     byId("reuse-layout").checked = false;
     byId("new-theme-field").hidden = false;
     byId("new-dialog").showModal();
@@ -315,12 +338,15 @@
   byId("new-form").addEventListener("submit", event => {
     event.preventDefault();
     const reuse = byId("reuse-layout").checked;
-    const theme = reuse ? current().theme : byId("new-theme").value;
-    const calendar = model.createCalendar(byId("new-year").valueAsNumber, Number(byId("new-month").value), theme, byId("new-name").value.trim());
+    const month = Number(byId("new-month").value);
+    const theme = reuse ? current().theme : byId("new-theme").value || model.monthThemes[month];
+    const calendar = model.createCalendar(byId("new-year").valueAsNumber, month, theme, byId("new-name").value.trim());
     if (reuse) {
       calendar.objects = structuredClone(current().objects);
       calendar.weekStart = current().weekStart;
       calendar.scheme = current().scheme || "default";
+      const { paperSize, orientation } = model.pageFormat(current());
+      Object.assign(calendar, { paperSize, orientation });
       if (current().colors) calendar.colors = { ...current().colors };
     }
     byId("new-dialog").close();
@@ -404,24 +430,21 @@
     }
   });
 
+  byId("settings-mode").addEventListener("click", () => {
+    selectItem("");
+    showEditor(false);
+  });
+  byId("items-mode").addEventListener("click", () => showEditor(true));
   byId("layers").addEventListener("click", event => {
     const layer = event.target.closest("[data-layer-id]");
     if (!layer) return;
-    const id = layer.dataset.layerId;
-    selectItem(id);
-    byId("layers").querySelector(`[data-layer-id="${CSS.escape(id)}"]`)?.focus();
-  });
-  byId("layers-panel").addEventListener("toggle", showItemTools);
-  byId("adjust-layer").addEventListener("click", () => {
-    byId("layers-panel").open = false;
-    showItemTools();
+    selectItem(layer.dataset.layerId);
     byId("selected-item").focus();
   });
-  byId("edit-selected").addEventListener("click", () => byId("selected-item").focus());
   byId("deselect").addEventListener("click", () => {
-    const item = paper.querySelector(`.page-object[data-id="${CSS.escape(selectedId)}"]`);
+    const id = selectedId;
     selectItem("");
-    item?.focus({ preventScroll: true });
+    byId("layers").querySelector(`[data-layer-id="${CSS.escape(id)}"]`)?.focus();
   });
   byId("object-color").addEventListener("change", event => editObject({ color: event.target.value }));
   for (const setting of ["size", "rotation"]) {
@@ -438,7 +461,7 @@
   byId("remove").addEventListener("click", () => {
     if (!selected()) return;
     commit(calendar => { calendar.objects = calendar.objects.filter(item => item.id !== selectedId); });
-    byId(current().objects.length ? "item-list-title" : "add-photo").focus();
+    (byId("layers").querySelector("button") || byId("add-photo")).focus();
   });
   for (const [id, put, opposite] of [["raise", "push", "lower"], ["lower", "unshift", "raise"]]) {
     byId(id).addEventListener("click", () => {
@@ -456,9 +479,8 @@
   paper.addEventListener("click", event => {
     const node = event.target.closest(".page-object");
     if (node) {
-      byId("layers-panel").open = false;
       selectItem(node.dataset.id);
-      showItemTools();
+      if (event.detail === 0) byId("selected-item").focus();
       return;
     }
     selectItem("");

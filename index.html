@@ -8,6 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
   <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"historyEnabled":false,"historyCacheSize":0,"includeIndicatorStyles":false}'>
   <title>Calendar Studio</title>
+  <style id="print-page-size">@page { size: letter landscape; }</style>
   <link rel="icon" type="image/png" href="assets/brand/calendar-studio.png">
   <link rel="stylesheet" href="styles.css">
   <script defer src="vendor/htmx/htmx.min.js"></script>
@@ -56,7 +57,7 @@
     <div class="editor">
       <section class="preview-panel" aria-label="Calendar page">
         <div class="preview-toolbar">
-          <span class="paper-label"><span aria-hidden="true">▤</span> Letter landscape</span>
+          <span id="paper-label" class="paper-label">US Letter · Landscape</span>
           <div class="history-actions"><button id="undo" class="button" title="Undo (Ctrl+Z)">↶ Undo</button><button id="redo" class="button" title="Redo (Ctrl+Shift+Z)">↷ Redo</button></div>
         </div>
         <div class="page-surround">
@@ -66,65 +67,65 @@
         </div>
         <div class="preview-footer">
           <p>Click a date to add a note. Drag an item to move it.</p>
-          <button id="edit-selected" type="button" class="button" hidden>Adjust selected item</button>
         </div>
       </section>
       <aside class="sidebar" aria-label="Calendar tools">
-        <div class="panel">
-          <h2>Calendar details</h2>
-          <div class="field-pair">
-            <label class="field">Month<select id="month"></select></label>
-            <label class="field">Year<input id="year" type="number" min="1900" max="2199" required></label>
-          </div>
-          <label class="field">Name on page<input id="name" maxlength="60" placeholder="Optional"></label>
-          <label class="field">Week starts on<select id="week-start"><option value="0">Sunday</option><option value="1">Monday</option></select></label>
+        <div class="editor-switch" role="group" aria-label="Editor controls">
+          <button type="button" class="button" id="settings-mode" aria-controls="calendar-settings" aria-pressed="true">Calendar settings</button>
+          <button type="button" class="button" id="items-mode" aria-controls="page-items" aria-pressed="false">Page items</button>
         </div>
-        <details id="appearance-panel" class="panel tool-panel">
-          <summary id="theme-summary">Theme</summary>
-          <p class="tool-note">Changing the theme replaces its preset decorations.</p>
-          <div role="group" aria-label="Themes">
-            <div class="style-choices">
-              <button type="button" class="style-choice" data-theme="woodland"><span class="style-preview woodland" aria-hidden="true"></span>Woodland</button>
-              <button type="button" class="style-choice" data-theme="dotted"><span class="style-preview dotted" aria-hidden="true"></span>Dotted</button>
-              <button type="button" class="style-choice" data-theme="christmas"><span class="style-preview christmas" aria-hidden="true"></span>Christmas</button>
-              <button type="button" class="style-choice" data-theme="plain"><span class="style-preview plain" aria-hidden="true"></span>Plain</button>
+        <div id="calendar-settings" class="settings-group">
+          <div class="panel">
+            <h2>Calendar details</h2>
+            <div class="field-pair">
+              <label class="field">Month<select id="month"></select></label>
+              <label class="field">Year<input id="year" type="number" min="1900" max="2199" required></label>
             </div>
+            <label class="field">Name on page<input id="name" maxlength="60" placeholder="Optional"></label>
+            <label class="field">Week starts on<select id="week-start"><option value="0">Sunday</option><option value="1">Monday</option></select></label>
           </div>
-        </details>
-        <details id="colors-panel" class="panel tool-panel">
-          <summary id="colors-summary">Colors</summary>
-          <label class="field">Color scheme<select id="scheme"></select></label>
-          <fieldset id="custom-colors" class="styles" hidden><legend>Custom colors</legend><div id="page-colors"></div></fieldset>
-        </details>
-        <div class="panel items-panel">
-          <h2>Page items</h2>
-          <div class="add-tools" role="group" aria-label="Add to the page">
-            <button id="add-photo" class="button">Add photo</button>
-            <button id="add-sticker" class="button">Add sticker</button>
-            <button id="add-text" class="button">Add text</button>
+          <details id="appearance-panel" class="panel tool-panel">
+            <summary id="theme-summary">Theme</summary>
+            <p class="tool-note">Changing the theme replaces its preset decorations.</p>
+            <div id="theme-choices" class="style-choices" role="group" aria-label="Themes"></div>
+          </details>
+          <details id="colors-panel" class="panel tool-panel">
+            <summary id="colors-summary">Colors</summary>
+            <label class="field">Color scheme<select id="scheme"></select></label>
+            <fieldset id="custom-colors" class="styles" hidden><legend>Custom colors</legend><div id="page-colors"></div></fieldset>
+          </details>
+          <details id="format-panel" class="panel tool-panel">
+            <summary>Page format</summary>
+            <label class="field">Paper size<select id="paper-size"></select></label>
+            <label class="field">Orientation<select id="orientation"></select></label>
+          </details>
+        </div>
+        <div id="page-items" class="panel" hidden>
+          <div id="item-browser">
+            <div class="add-tools" role="group" aria-label="Add to the page">
+              <button id="add-photo" class="button">Add photo</button>
+              <button id="add-sticker" class="button">Add sticker</button>
+              <button id="add-text" class="button">Add text</button>
+            </div>
+            <h2 id="item-list-title" class="item-list-title">Items on this page</h2>
+            <p id="empty-items" class="tool-note" hidden>No items on this page yet.</p>
+            <ol id="layers" class="layer-list" aria-labelledby="item-list-title"></ol>
           </div>
-          <div id="selection" hidden>
-            <details id="layers-panel" class="advanced-panel">
-              <summary id="item-list-title">Item list</summary>
-              <ol id="layers" class="layer-list" aria-label="Page items from front to back"></ol>
-              <button id="adjust-layer" class="button" type="button" hidden>Adjust selected item</button>
-            </details>
-            <section id="object-controls" aria-labelledby="selected-item" hidden>
-              <h3 id="selected-item" tabindex="-1"></h3>
-              <button id="edit-text" class="button" type="button" hidden>Edit text…</button>
-              <label id="object-color-field" class="field color-field" hidden>Text color<input id="object-color" type="color"></label>
-              <label class="field slider-field"><span>Size <output id="size-value"></output></span><input id="size" type="range" min="3" max="70" step="1"></label>
-              <label class="field slider-field"><span>Rotate <output id="rotation-value"></output></span><input id="rotation" type="range" min="-180" max="180" step="1"></label>
-              <div class="item-actions" role="group" aria-label="Item order">
-                <button id="raise" class="button">Bring to front</button>
-                <button id="lower" class="button">Send to back</button>
-              </div>
-              <div class="item-actions selection-actions">
-                <button id="remove" class="button danger">Remove</button>
-                <button id="deselect" class="button">Done</button>
-              </div>
-            </section>
-          </div>
+          <section id="object-controls" aria-labelledby="selected-item" hidden>
+            <button id="deselect" class="button item-back" type="button">← All items</button>
+            <h2 id="selected-item" tabindex="-1"></h2>
+            <button id="edit-text" class="button" type="button" hidden>Edit text…</button>
+            <label id="object-color-field" class="field color-field" hidden>Text color<input id="object-color" type="color"></label>
+            <label class="field slider-field"><span>Size <output id="size-value"></output></span><input id="size" type="range" min="3" max="70" step="1"></label>
+            <label class="field slider-field"><span>Rotate <output id="rotation-value"></output></span><input id="rotation" type="range" min="-180" max="180" step="1"></label>
+            <div class="item-actions" role="group" aria-label="Item order">
+              <button id="raise" class="button">Bring to front</button>
+              <button id="lower" class="button">Send to back</button>
+            </div>
+            <div class="item-actions selection-actions">
+              <button id="remove" class="button danger">Remove</button>
+            </div>
+          </section>
         </div>
       </aside>
     </div>

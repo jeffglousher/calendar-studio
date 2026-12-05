@@ -19,15 +19,15 @@ The portable HTML copy lets you choose a working folder from **Calendar history*
 
 ## Make a calendar
 
-1. Pick December 2026 or one of the November 2026 examples in **Calendar history**. Set the month, year, name, and starting weekday in **Calendar details**. Open **Theme** to change the preset decorations or **Colors** to pick a color scheme. Choose **Custom** to edit individual colors.
+1. Pick an example in **Calendar history** or start a **New calendar**. Each month suggests a seasonal theme. Choose another theme or **Plain** in the new calendar dialog or later under **Calendar settings**. Set the date, printed name, and starting weekday in **Calendar details**. **Colors** controls the palette.
 2. Click a date to type a note. Clear the text and save to remove it. Use **Highlight this note** for special days. Each date box shows up to two or three lines, depending on the number of weeks. You can reopen a date to see its full note.
-3. Use **Add photo**, **Add sticker**, or **Add text** to put something on the page. Select an item to see its controls in **Page items**, or use **Adjust selected item** under the preview to jump there. Drag it or use the arrow keys to move it. Expand **Item list** to select overlapping items, then choose **Adjust selected item** to resize, rotate, or reorder it. Photos are reduced to a maximum of 1,200 pixels on the long edge for portable saves.
-4. Use **New calendar** to start another month. Select **Reuse the open calendar’s layout, colors, and page items** to carry the arrangement, palette, photos, text, and week start forward with empty date boxes. Select a different theme on an open calendar to swap the preset decorations while keeping its notes and items you added or edited.
-5. Use **Print / PDF** to print one landscape US Letter sheet or select **Save as PDF** in the print dialog. If the browser adds its own headers and footers, turn them off in the print dialog.
+3. Open **Page items** to add a photo, sticker, or text. Select an item on the page or in the list to adjust it. **All items** returns to the list, and **Calendar settings** returns to the date, theme, colors, and paper controls. Move artwork by dragging it on the page or using the arrow keys while it has focus. Photos are reduced to a maximum of 1,200 pixels on the long edge for portable saves.
+4. When starting another month, select **Reuse the open calendar’s layout, colors, and page items** to carry its artwork, format, palette, and starting weekday forward with empty date boxes. Changing a theme on an open calendar swaps its preset decorations and keeps your notes and any items you added or edited.
+5. Open **Calendar settings → Page format** to pick US Letter or A4, then portrait or landscape. **Print / PDF** uses the chosen format. Select **Save as PDF** in the print dialog for a file. If the browser adds its own headers and footers, turn them off in the print dialog.
 
 ## Keep old releases
 
-Use **Save version** any time you want to keep a draft or a final version. Each `.calendar` file keeps that calendar’s notes, layout, colors, and photos. The filename uses UTC. Calendar history shows the saved time in your local time zone.
+Use **Save version** any time you want to keep a draft or a final version. Each `.calendar` file keeps the paper format, notes, layout, colors, and photos. Older files open as US Letter landscape. The filename uses UTC. Calendar history shows the saved time in your local time zone.
 
 Autosave keeps working drafts in this browser profile. If two tabs edit the same calendar at once, the browser saves the stale tab’s changes as a recovered draft. Reload to see both under **Drafts in this browser**.
 
@@ -37,7 +37,7 @@ You can try **Open another file…** with the [December Christmas example](examp
 
 ## Verify locally
 
-Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome or Edge installed. The test uses temporary browser profiles and blocks web requests. It exercises the loader, separate folder saves, HTMX updates, pointer dragging, concurrent saves, two releases recovered from Git, browser reload, and one-page Letter PDF rendering. Set `CALENDAR_BROWSER_PATH` if your browser is installed in a different location.
+Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome or Edge installed. The test uses temporary browser profiles and blocks web requests. It exercises editor modes, theme suggestions, separate folder saves, HTMX updates, pointer dragging, concurrent saves, recovery from Git, browser reload, and one-page PDF rendering in all four paper formats. Set `CALENDAR_BROWSER_PATH` if your browser is installed in a different location.
 
 ## Project files
 
@@ -47,8 +47,17 @@ Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome o
 - `src/calendar-files.js` handles file selection, working folders, and editable file copies.
 - `styles.css` defines both the editor and the print layout.
 - `vendor/htmx/` contains [HTMX 2.0.11](https://github.com/bigskysoftware/htmx/releases/tag/v2.0.11) and its [0BSD license](vendor/htmx/LICENSE). The editor loads this local copy and uses no HTMX requests.
-- `assets/` contains original fall and Christmas sticker PNGs. The built-in image generator made transparent watercolor and colored-pencil sticker sheets, which were split into individual files for the editor. Christmas illustrations are in `assets/christmas-*.png`.
+- `assets/` contains original seasonal sticker PNGs. The built-in image generator made transparent watercolor and colored-pencil sticker sheets, which were split into individual editable stickers.
 - [`assets/brand/`](assets/brand/) contains the app logo and the Windows shortcut icon. The logo was made with the built-in image generator and packaged in seven Windows icon sizes.
+
+<details>
+<summary>Seasonal artwork prompt</summary>
+
+The built-in image generator produced the sheet. The cropped stickers are [valentine-hearts.png](assets/valentine-hearts.png), [spring-bouquet.png](assets/spring-bouquet.png), [spring-butterfly.png](assets/spring-butterfly.png), [summer-beach.png](assets/summer-beach.png), [summer-melon.png](assets/summer-melon.png), and [halloween-cat.png](assets/halloween-cat.png).
+
+> One transparent landscape sticker sheet for a printable family calendar. Exactly six original watercolor and colored-pencil illustrations, three columns by two rows with equal cells and wide transparent gutters. Top row in order: a pair of cranberry and rose valentine hearts tied with a small ribbon; a compact spring bouquet of tulips and daffodils; a small butterfly with wildflower sprig. Bottom row in order: a blue striped beach umbrella with a sand pail, compiled as one compact sticker; a watermelon slice beside a small golden sunshine motif; a friendly black cat peeking over a small smiling jack-o'-lantern, grouped as one sticker. Cozy storybook style, restrained color, clean edges, readable at 1 inch. Center each illustration fully inside its cell. True alpha outside the illustrations. No text, labels, frames, scenery extending across cells, white background, or shadows across the gutters.
+
+</details>
 
 <details>
 <summary>Sticker artwork prompt</summary>

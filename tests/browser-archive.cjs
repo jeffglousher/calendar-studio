@@ -187,14 +187,15 @@ const note = `document.querySelector('[data-date="${date}"] .date-note')?.textCo
 const photo = "document.querySelector('img[src^=\"data:image/\"]')";
 const gridColor = "document.querySelector('.paper-content').style.getPropertyValue('--page-grid')";
 
-async function saveRelease(ui, directory) {
+async function saveRelease(ui, directory, stem = "November-2026-Woodland") {
   const previous = new Set(await fs.readdir(directory));
   await ui.click("#save-file");
   return until("timestamped calendar download", async () => {
     const files = await fs.readdir(directory);
     const filename = files.find(file => file.endsWith(".calendar") && !previous.has(file));
     if (!filename) return undefined;
-    assert.match(filename, /^November-2026-Woodland_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}Z\.calendar$/);
+    assert.ok(filename.startsWith(`${stem}_`), filename);
+    assert.match(filename.slice(stem.length), /^_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}Z\.calendar$/);
     const filepath = path.join(directory, filename);
     return { filepath, calendar: model.readCalendar(await fs.readFile(filepath, "utf8")) };
   });
@@ -240,6 +241,9 @@ async function main() {
   const legacy = JSON.stringify({ format: "calendar-studio", version: 1, calendar: original });
   assert.equal(model.readCalendar(legacy).notes["2026-11-26"].text, "Thanksgiving");
   assert.equal(model.readCalendar(legacy).scheme, "default");
+  assert.equal(model.pageFormat(model.readCalendar(legacy)).label, "US Letter · Landscape");
+  assert.equal(model.monthThemes.length, 12);
+  assert.ok(model.monthThemes.every(theme => model.themeObjects(theme).length > 0));
   assert.throws(() => model.readCalendar(legacy.replace('"version":1', '"version":99')));
   const savedPreset = { ...original, scheme: "winter", colors: { grid: "#695a80" } };
   const reopenedPreset = model.readCalendar(model.writeCalendar(savedPreset).contents);
@@ -312,35 +316,44 @@ async function main() {
       await ui.send("Emulation.setEmulatedMedia", { media: "screen" });
       const sticker = await ui.evaluate("document.querySelector('#calendar-objects .page-object').dataset.id");
       await ui.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 850, deviceScaleFactor: 1, mobile: false });
-      const paperTop = await ui.evaluate("document.getElementById('paper').getBoundingClientRect().top");
+      const pageTop = "document.getElementById('paper').getBoundingClientRect().top + window.scrollY";
+      const paperTop = await ui.evaluate(pageTop);
       await ui.click(`[data-id="${sticker}"]`);
-      assert.equal(await ui.evaluate("document.getElementById('paper').getBoundingClientRect().top"), paperTop);
-      assert.equal(await ui.evaluate("document.getElementById('layers-panel').open"), false);
-      assert.equal(await ui.evaluate("document.getElementById('object-controls').hidden"), false);
-      assert.equal(await visible("#edit-selected"), true);
-      await ui.click("#edit-selected");
+      assert.equal(await ui.evaluate(pageTop), paperTop);
+      assert.equal(await ui.evaluate("document.querySelector('.preview-footer button')"), null);
+      assert.equal(await visible("#size"), true);
+      assert.equal(await visible("#add-photo"), false);
+      assert.equal(await visible("#month"), false);
+      assert.equal(await ui.evaluate("document.getElementById('items-mode').getAttribute('aria-pressed')"), "true");
       assert.equal(await ui.evaluate("document.activeElement.id"), "selected-item");
       await ui.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1080, deviceScaleFactor: 1, mobile: false });
-      await ui.click("#layers-panel summary");
+      await ui.click("#deselect");
       assert.equal(await visible("#layers button"), true);
-      assert.ok(await ui.evaluate("Boolean(document.querySelector('#layers button[aria-pressed=true]'))"));
-      await until("item list hides adjustment controls", async () => !await visible("#size"));
-      await ui.click("#layers button");
-      assert.equal(await visible("#rotation"), false);
+      assert.equal(await visible("#size"), false);
+      assert.equal(await ui.evaluate("document.activeElement.dataset.layerId"), sticker);
       await ui.click(`#layers [data-layer-id="${sticker}"]`);
-      await ui.click("#adjust-layer");
       assert.equal(await visible("#size"), true);
       assert.equal(await visible("#layers button"), false);
-      console.log("PASS — print title, stable narrow preview, explicit inspector focus, and collapsed Item list");
       await ui.click("#raise");
+      await ui.click("#settings-mode");
+      assert.equal(await visible("#month"), true);
+      assert.equal(await visible("#size"), false);
+      assert.equal(await ui.evaluate("document.querySelector('.page-object.selected')"), null);
+      await ui.click("#items-mode");
+      assert.equal(await visible("#add-photo"), true);
+      assert.equal(await visible("#month"), false);
+      await ui.click("#settings-mode");
+      console.log("PASS — stable narrow preview, a single item inspector, and explicit return to calendar settings");
       await ui.click("#appearance-panel summary");
-      await ui.click('[data-theme="plain"]');
+      await ui.click('#appearance-panel [data-theme="plain"]');
       assert.ok(await ui.evaluate(`document.querySelector('#calendar-objects [data-id="${sticker}"]')`));
       await ui.click("#undo");
+      await ui.click("#items-mode");
       for (const text of ["First label", "Second label"]) {
         await ui.click("#add-text");
         await ui.fill("#text-value", text);
         await ui.click("#text-submit");
+        await ui.click("#deselect");
       }
       const [firstText, secondText] = await ui.evaluate("[...document.querySelectorAll('.text-object')].map(node => node.dataset.id)");
       await ui.click(`[data-id="${firstText}"]`);
@@ -401,6 +414,7 @@ async function main() {
       assert.ok(parseFloat(top) < 80, `photo moved to ${top}`);
       await ui.fill("#size", "18", true);
       await ui.fill("#rotation", "16", true);
+      await ui.click("#settings-mode");
       await ui.fill("#scheme", "custom", true);
       await ui.fill("#page-grid", "#695a80", true);
       first = await saveRelease(ui, directory);
@@ -414,6 +428,7 @@ async function main() {
       assert.equal(await ui.evaluate(`document.querySelector('[data-date="${date}"] .date-note b') === null`), true);
       await ui.click('button.page-object:has(img[src^="data:image/"])');
       await ui.fill("#rotation", "-29", true);
+      await ui.click("#settings-mode");
       await ui.fill("#scheme", "winter", true);
       second = await saveRelease(ui, directory);
       assert.notEqual(first.filepath, second.filepath);
@@ -512,6 +527,51 @@ async function main() {
       })()`);
       assert.deepEqual(afterRetry, [true, true, "Edit preserved after a failed save"]);
       console.log("PASS — switching calendars retries an interrupted autosave before reporting success");
+
+      await ui.click("#new-calendar");
+      await ui.fill("#new-month", "9", true);
+      assert.equal(await ui.evaluate("document.getElementById('new-theme').selectedOptions[0].textContent"), "Suggested · Halloween");
+      await ui.click("#new-form .primary");
+      assert.equal(await ui.evaluate("document.querySelector('.paper-content').dataset.theme"), "halloween");
+      await ui.click("#format-panel summary");
+      await ui.fill("#paper-size", "a4", true);
+      await ui.click("#appearance-panel summary");
+      for (const theme of ["winter", "hearts", "spring", "summer", "halloween"]) {
+        await ui.click(`#appearance-panel [data-theme="${theme}"]`);
+        const fits = await ui.evaluate(`(async () => {
+          const paper = document.getElementById("paper");
+          await Promise.all([...paper.querySelectorAll("img")].map(image => image.decode()));
+          const bounds = paper.getBoundingClientRect();
+          const grid = paper.querySelector(".calendar").getBoundingClientRect();
+          return [...paper.querySelectorAll(".page-object")].every(item => {
+            const box = item.getBoundingClientRect();
+            return box.left >= bounds.left && box.right <= bounds.right && box.top >= bounds.top && box.bottom <= bounds.bottom &&
+              (box.bottom <= grid.top || box.top >= grid.bottom);
+          });
+        })()`);
+        assert.ok(fits, `${theme} artwork should fit the widest layout and clear the date grid`);
+      }
+      await ui.click("#appearance-panel summary");
+      for (const [size, orientation, width, height] of [
+        ["a4", "landscape", 841.89, 595.28], ["a4", "portrait", 595.28, 841.89], ["letter", "portrait", 612, 792],
+      ]) {
+        await ui.fill("#paper-size", size, true);
+        await ui.fill("#orientation", orientation, true);
+        const ratio = await ui.evaluate("(() => { const page = document.getElementById('paper'); return page.offsetWidth / page.offsetHeight; })()");
+        assert.ok(Math.abs(ratio - width / height) < .005);
+        const { data } = await ui.send("Page.printToPDF", { preferCSSPageSize: true, printBackground: true });
+        const pdf = Buffer.from(data, "base64").toString("latin1");
+        assert.equal((pdf.match(/\/Type\s*\/Page\b/g) || []).length, 1);
+        const box = pdf.match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);
+        assert.ok(box && Math.abs(Number(box[1]) - width) < 2 && Math.abs(Number(box[2]) - height) < 2, String(box));
+      }
+      await ui.fill("#paper-size", "a4", true);
+      const release = await saveRelease(ui, directory, "October-2026-Halloween");
+      assert.equal(release.calendar.theme, "halloween");
+      assert.equal(model.pageFormat(release.calendar).label, "A4 · Portrait");
+      await ui.loadFile("#file-input", release.filepath);
+      await until("saved format reopened", () => ui.evaluate("document.getElementById('paper-label').textContent === 'A4 · Portrait'"));
+      console.log("PASS — October suggestion, seasonal artwork, four single-page PDF formats, and saved format reopening");
     }, { reducedMotion: true });
 
     await withBrowser(directory, "working-folder-profile", async ui => {

@@ -2,7 +2,16 @@
 globalThis.CalendarModel = (() => {
   const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const themes = { woodland: "Woodland", dotted: "Dotted", christmas: "Christmas", plain: "Plain" };
+  const themes = {
+    plain: "Plain", winter: "Winter", hearts: "Valentine", spring: "Spring garden", summer: "Summer days",
+    woodland: "Woodland", halloween: "Halloween", christmas: "Christmas", dotted: "Dotted",
+  };
+  const monthThemes = ["winter", "hearts", "spring", "spring", "spring", "summer", "summer", "summer", "woodland", "halloween", "woodland", "christmas"];
+  const paperSizes = {
+    letter: { name: "US Letter", short: 8.5, long: 11 },
+    a4: { name: "A4", short: 210 / 25.4, long: 297 / 25.4 },
+  };
+  const orientations = { landscape: "Landscape", portrait: "Portrait" };
   const colorFields = { ink: "Text", year: "Year", grid: "Grid lines", weekdays: "Weekday row", highlight: "Highlights" };
   const schemes = { default: "Theme colors", festive: "Cranberry & pine", winter: "Winter blue", harvest: "Warm autumn", mono: "Black & white", custom: "Custom" };
   const palettes = {
@@ -12,6 +21,11 @@ globalThis.CalendarModel = (() => {
     mono: { ink: "#272421", year: "#272421", grid: "#807974", weekdays: "#f0eeea", highlight: "#373034" },
   };
   const themeColors = {
+    winter: palettes.winter,
+    hearts: { ink: "#542635", year: "#a93355", grid: "#c78d9d", weekdays: "#fae5ea", highlight: "#9e2950" },
+    spring: { ink: "#293c32", year: "#615189", grid: "#8da99a", weekdays: "#eaf2e3", highlight: "#794d81" },
+    summer: { ink: "#193a4b", year: "#216c7b", grid: "#76a4b1", weekdays: "#e4f3f4", highlight: "#a54c23" },
+    halloween: { ink: "#33263b", year: "#a34923", grid: "#9a849e", weekdays: "#efe7f3", highlight: "#914417" },
     woodland: palettes.harvest,
     dotted: { ink: "#373034", year: "#373034", grid: "#65575b", weekdays: "#ffffff", highlight: "#a64030" },
     christmas: palettes.festive,
@@ -22,6 +36,8 @@ globalThis.CalendarModel = (() => {
     gnome: "Gnome", socks: "Cozy socks", truck: "Pumpkin truck", wreath: "Leaf wreath", acorns: "Acorns",
     "christmas-holly": "Holly", "christmas-tree": "Christmas tree", "christmas-snowman": "Snowman", "christmas-cottage": "Snowy cottage",
     "christmas-gingerbread": "Gingerbread", "christmas-presents": "Presents", "christmas-wreath": "Christmas wreath", "christmas-bells": "Jingle bells",
+    "valentine-hearts": "Valentine hearts", "spring-bouquet": "Spring bouquet", "spring-butterfly": "Butterfly and wildflowers",
+    "summer-beach": "Beach umbrella", "summer-melon": "Watermelon and sunshine", "halloween-cat": "Halloween cat",
   };
   const christmasId = "december-2026-christmas";
   const uid = () => globalThis.crypto.randomUUID();
@@ -50,7 +66,35 @@ globalThis.CalendarModel = (() => {
     return palettes[calendar.scheme] || base;
   }
 
+  function pageFormat(calendar) {
+    const paperSize = typeof calendar.paperSize === "string" && Object.hasOwn(paperSizes, calendar.paperSize) ? calendar.paperSize : "letter";
+    const orientation = typeof calendar.orientation === "string" && Object.hasOwn(orientations, calendar.orientation) ? calendar.orientation : "landscape";
+    const { name, short, long } = paperSizes[paperSize];
+    const [width, height] = orientation === "portrait" ? [short, long] : [long, short];
+    return { paperSize, orientation, width, height, label: `${name} · ${orientations[orientation]}` };
+  }
+
   const themeStickers = {
+    winter: [
+      ["socks", 13, 9, 8, -8], ["christmas-cottage", 23, 90.3, 13.5, 0],
+      ["christmas-snowman", 77, 90.3, 11, 0],
+    ],
+    hearts: [
+      ["valentine-hearts", 13, 9, 9, -12], ["valentine-hearts", 87, 9, 9, 12],
+      ["valentine-hearts", 50, 90.3, 12, 0],
+    ],
+    spring: [
+      ["spring-butterfly", 13, 9.5, 10, -7], ["spring-bouquet", 87, 9.5, 9, 9],
+      ["spring-bouquet", 24, 90.3, 10.3, -7], ["spring-butterfly", 76, 90.3, 11, 5],
+    ],
+    summer: [
+      ["summer-melon", 13, 9.5, 10, -8], ["summer-beach", 23, 90.3, 12, 0],
+      ["summer-melon", 77, 90.3, 11, 7],
+    ],
+    halloween: [
+      ["leaves", 13, 9.5, 8.8, -12], ["pumpkin", 87, 9.5, 9, 8],
+      ["halloween-cat", 25, 90.3, 10, -3], ["pumpkin", 75, 90.3, 9.5, 7],
+    ],
     woodland: [
       ["leaves", 13, 10, 11.5, -12], ["acorns", 87.5, 10, 9, 10],
       ["leaves", 8.5, 87.5, 12, -22], ["pumpkin", 23, 87.5, 14, -8],
@@ -83,7 +127,7 @@ globalThis.CalendarModel = (() => {
   }
 
   function createCalendar(year, month, theme, name = "") {
-    return { id: uid(), year, month, theme, name, weekStart: 0, scheme: "default", notes: {}, objects: themeObjects(theme) };
+    return { id: uid(), year, month, theme, name, weekStart: 0, scheme: "default", paperSize: "letter", orientation: "landscape", notes: {}, objects: themeObjects(theme) };
   }
 
   function christmasCalendar() {
@@ -131,10 +175,12 @@ globalThis.CalendarModel = (() => {
       return invalid();
     });
 
+    const { paperSize, orientation } = pageFormat(value);
     const calendar = {
       id: uid(), year: value.year, month: value.month, theme: value.theme,
       name: typeof value.name === "string" ? value.name.slice(0, 60) : "",
       weekStart: value.weekStart, notes, objects, scheme: Object.hasOwn(schemes, value.scheme) ? value.scheme : "default",
+      paperSize, orientation,
     };
     if (value.colors && typeof value.colors === "object") {
       calendar.colors = Object.fromEntries(Object.keys(colorFields).flatMap(key => {
@@ -171,5 +217,5 @@ globalThis.CalendarModel = (() => {
     };
   }
 
-  return { months, themes, stickers, schemes, colorFields, colorsFor, monthGrid, dateKey, pageObject, themeObjects, createCalendar, starterCalendars, christmasId, christmasCalendar, clamp, readCalendar, writeCalendar };
+  return { months, themes, monthThemes, paperSizes, orientations, pageFormat, stickers, schemes, colorFields, colorsFor, monthGrid, dateKey, pageObject, themeObjects, createCalendar, starterCalendars, christmasId, christmasCalendar, clamp, readCalendar, writeCalendar };
 })();

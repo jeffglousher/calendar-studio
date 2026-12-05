@@ -1,6 +1,9 @@
 /* The calendar fragment is rendered locally and swapped by HTMX. Photo layers use DOM nodes. */
 globalThis.CalendarView = (() => {
   const model = CalendarModel;
+  const paper = document.getElementById("paper");
+  const paperLabel = document.getElementById("paper-label");
+  const pageSize = document.getElementById("print-page-size");
   const content = document.querySelector(".paper-content");
   const dates = document.getElementById("calendar-dates");
   const objects = document.getElementById("calendar-objects");
@@ -103,6 +106,15 @@ globalThis.CalendarView = (() => {
   }
 
   function render(calendar, selectedId) {
+    const { paperSize, orientation, width, height, label } = model.pageFormat(calendar);
+    const ratio = width / height;
+    const printWidth = Math.min(width - .6, (height - .46) * ratio);
+    const printRule = `@page { size: ${paperSize} ${orientation}; }`;
+    if (pageSize.textContent !== printRule) pageSize.textContent = printRule;
+    paper.style.setProperty("--page-ratio", ratio);
+    paper.style.setProperty("--print-width", `${printWidth}in`);
+    paper.dataset.orientation = orientation;
+    paperLabel.textContent = label;
     renderDates(calendar);
     objects.replaceChildren(...calendar.objects.map(item => objectNode(item, selectedId)));
   }
