@@ -164,6 +164,7 @@ globalThis.CalendarModel = (() => {
     const label = calendar.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || themes[calendar.theme];
     const snapshot = { ...calendar };
     delete snapshot.releaseSavedAt;
+    delete snapshot.recoveredCopy;
     return {
       filename: `${months[calendar.month]}-${calendar.year}-${label}_${stamp}.calendar`,
       contents: JSON.stringify({ format: "calendar-studio", version: 1, savedAt, calendar: snapshot }),

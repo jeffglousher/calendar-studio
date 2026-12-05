@@ -4,10 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f3eb">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"historyEnabled":false,"historyCacheSize":0,"includeIndicatorStyles":false}'>
   <title>Calendar Studio</title>
   <link rel="stylesheet" href="styles.css">
-  <script defer src="calendar.js"></script>
-  <script defer src="studio.js"></script>
+  <script defer src="vendor/htmx/htmx.min.js"></script>
+  <script defer src="src/calendar.js"></script>
+  <script defer src="src/calendar-library.js"></script>
+  <script defer src="src/calendar-view.js"></script>
+  <script defer src="src/studio.js"></script>
 </head>
 <body>
   <header class="topbar" inert>
@@ -74,7 +79,11 @@
           <span class="paper-label"><span aria-hidden="true">▤</span> Letter landscape</span>
           <div class="history-actions"><button id="undo" class="button" title="Undo (Ctrl+Z)">↶ Undo</button><button id="redo" class="button" title="Redo (Ctrl+Shift+Z)">↷ Redo</button></div>
         </div>
-        <div class="page-surround"><article id="paper" class="paper" aria-label="Editable calendar"></article></div>
+        <div class="page-surround">
+          <article id="paper" class="paper" aria-label="Editable calendar">
+            <div class="paper-content"><div id="calendar-dates"></div><div id="calendar-objects" class="objects"></div></div>
+          </article>
+        </div>
         <p class="preview-hint">Click a date to add a note. Drag a photo, sticker, or text to move it.</p>
       </section>
     </div>

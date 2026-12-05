@@ -1,6 +1,6 @@
 # Calendar Studio
 
-Open [index.html](index.html) in Chrome or Edge. The editor runs from local files in the browser and works offline. It needs no app server or account. Keep `index.html`, the two JavaScript files, `styles.css`, and the `assets` folder together when moving it to another computer.
+Download the ZIP from the GitHub release, extract it, and open [index.html](index.html) in Chrome or Edge. The editor runs from local files in the browser and works offline. It needs no app server, installation, or account. Keep the extracted folder together when moving it to another computer.
 
 ## Make a calendar
 
@@ -14,7 +14,9 @@ Open [index.html](index.html) in Chrome or Edge. The editor runs from local file
 
 Use **Save file** any time you want to keep a draft or a final release. Each download is a timestamped `.calendar` file with that calendar’s notes, layout, colors, and photos. The filename uses UTC. Use **Open file** to reopen any release as its own editable calendar. The calendar picker shows the saved time in your local time zone for imported releases.
 
-Autosave keeps the current library in this browser profile. To keep a release in Git, put the downloaded `.calendar` file in `releases/` and commit it. Keep any original photos you want to version in [`assets/photos/`](assets/photos/README.md) and commit those files too. The browser handles editing and exporting. Git records the files you choose to commit.
+Autosave keeps the current library in this browser profile. If two tabs edit the same calendar at once, the browser saves the stale tab’s changes as a recovered copy. Reload to see both versions in **Open calendar**.
+
+To keep a release in Git, put the downloaded `.calendar` file in `releases/` and commit it. Keep original photos you want to version in [`assets/photos/`](assets/photos/README.md). Git records the files you choose to commit. The calendar release stores its notes and embedded photos. Use a private repository for calendars or originals you want to keep private.
 
 You can try **Open file** with the [archived December Christmas draft](releases/December-2026-Christmas_2026-12-05_16-10-32-548Z.calendar) or the [November Woodland starter](releases/November-2026-Woodland_2026-12-05_15-50-20-072Z.calendar).
 
@@ -25,13 +27,15 @@ git commit -m "Save calendar release and photos"
 
 ## Verify locally
 
-Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome or Edge installed. The test uses temporary browser profiles and blocks web requests. It exercises downloads, physical pointer dragging, two releases recovered from Git, browser reload, and one-page Letter PDF rendering. Set `CALENDAR_BROWSER_PATH` if your browser is installed in a different location.
+Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome or Edge installed. The test uses temporary browser profiles and blocks web requests. It exercises HTMX updates, pointer dragging, concurrent saves, two releases recovered from Git, browser reload, and one-page Letter PDF rendering. Set `CALENDAR_BROWSER_PATH` if your browser is installed in a different location.
 
 ## Project files
 
-- `calendar.js` holds the date calculations, layouts, and versioned calendar file format.
-- `studio.js` connects the editor to the calendar model and browser storage.
+- `src/calendar.js` holds date calculations, layouts, and the versioned calendar file format.
+- `src/calendar-view.js` renders the calendar and uses [HTMX’s swap API](https://htmx.org/api/#swap) to update date and title markup generated in the browser. Photos and stickers use separate DOM controls.
+- `src/calendar-library.js` handles IndexedDB storage and concurrent saves. `src/studio.js` connects the editor controls to the model, view, and library.
 - `styles.css` defines both the editor and the print layout.
+- `vendor/htmx/` contains [HTMX 2.0.11](https://github.com/bigskysoftware/htmx/releases/tag/v2.0.11) and its [0BSD license](vendor/htmx/LICENSE). The editor loads this local copy and uses no HTMX requests.
 - `assets/` contains original fall and Christmas sticker PNGs. The built-in image generator made transparent watercolor and colored-pencil sticker sheets, which were split into individual files for the editor. Christmas illustrations are in `assets/christmas-*.png`.
 
 <details>

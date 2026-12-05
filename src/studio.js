@@ -1,5 +1,7 @@
 (() => {
   const model = CalendarModel;
+  const view = CalendarView;
+  const { asset, element, itemLabel, position } = view;
   const byId = id => document.getElementById(id);
   const paper = byId("paper");
   const historyByCalendar = new Map();
@@ -8,7 +10,7 @@
   const releaseDate = new Intl.DateTimeFormat(undefined, {
     year: "2-digit", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 3,
   });
-  let database;
+  let library;
   let calendars = [];
   let activeId;
   let selectedId = "";
@@ -18,60 +20,23 @@
 
   const current = () => calendars.find(calendar => calendar.id === activeId);
   const selected = () => current()?.objects.find(item => item.id === selectedId);
-  const asset = sticker => `assets/${sticker}.png`;
-
-  function element(tag, className, text) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  }
 
   function status(message, error = false) {
     byId("save-status").textContent = message;
     byId("save-status").dataset.error = error;
   }
 
-  function openDatabase() {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open("calendar-studio", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("library");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-      request.onblocked = () => reject(new Error("The calendar library is busy."));
-    });
-  }
-
-  function loadLibrary() {
-    return new Promise((resolve, reject) => {
-      const request = database.transaction("library").objectStore("library").get("calendars");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-  }
-
-  function persist(changed = []) {
+  async function persist(changed = [], addOnly = false) {
     const number = ++saveNumber;
-    const unavailable = () => {
-      if (number === saveNumber) status("Autosave unavailable. Use Save file to keep your work.", true);
-    };
-    if (!database) return unavailable();
+    if (library) status("Saving on this device...");
     try {
-      const changedCalendars = structuredClone(changed);
-      const active = activeId;
-      const transaction = database.transaction("library", "readwrite");
-      const store = transaction.objectStore("library");
-      const request = store.get("calendars");
-      request.onsuccess = () => {
-        const library = new Map((request.result?.calendars || []).map(calendar => [calendar.id, calendar]));
-        for (const calendar of changedCalendars) library.set(calendar.id, calendar);
-        store.put({ calendars: [...library.values()], activeId: active }, "calendars");
-      };
-      status("Saving on this device…");
-      transaction.oncomplete = () => { if (number === saveNumber) status("Saved on this device"); };
-      transaction.onabort = unavailable;
+      if (!library) throw new Error("Local storage is unavailable.");
+      const { recoveredCopy } = await library.save(activeId, changed, { addOnly });
+      if (number === saveNumber) {
+        status(recoveredCopy ? "Saved as a recovered copy because another tab edited this calendar." : "Saved on this device");
+      }
     } catch {
-      unavailable();
+      if (number === saveNumber) status("Autosave unavailable. Use Save file to keep your work.", true);
     }
   }
 
@@ -112,12 +77,8 @@
   function calendarLabel(calendar) {
     const date = `${model.months[calendar.month]} ${calendar.year}`;
     const label = `${date} · ${calendar.name || model.themes[calendar.theme]}`;
-    return calendar.releaseSavedAt ? `${label} · ${releaseDate.format(new Date(calendar.releaseSavedAt))}` : label;
-  }
-
-  function itemLabel(item) {
-    if (item.type === "text") return item.text.replace(/\s+/g, " ").slice(0, 45) || "Text";
-    return item.type === "photo" ? item.label || "Photo" : model.stickers[item.sticker];
+    const release = calendar.releaseSavedAt ? ` ? ${releaseDate.format(new Date(calendar.releaseSavedAt))}` : "";
+    return label + release + (calendar.recoveredCopy ? " ? Recovered copy" : "");
   }
 
   function renderSelection() {
@@ -153,79 +114,6 @@
     renderSelection();
   }
 
-  function position(node, item) {
-    node.style.left = `${item.x}%`;
-    node.style.top = `${item.y}%`;
-    node.style.width = `${item.size}%`;
-    node.style.setProperty("--object-size", item.size);
-    node.style.setProperty("--rotation", `${item.rotation}deg`);
-  }
-
-  function applyColors(content, colors) {
-    for (const [key, color] of Object.entries(colors)) content.style.setProperty(`--page-${key}`, color);
-  }
-
-  function renderPaper() {
-    const calendar = current();
-    const content = element("div", "paper-content");
-    content.dataset.theme = calendar.theme;
-    applyColors(content, model.colorsFor(calendar));
-    const heading = element("div", "calendar-heading");
-    const title = element("h2", "paper-title", `${model.months[calendar.month]} `);
-    title.append(element("span", "", calendar.year));
-    heading.append(element("div", "page-name", calendar.name), title);
-
-    const grid = element("div", "calendar");
-    const { dates, weeks, labels } = model.monthGrid(calendar.year, calendar.month, calendar.weekStart);
-    grid.style.setProperty("--weeks", weeks);
-    grid.style.setProperty("--note-lines", weeks === 6 ? 2 : 3);
-    const weekdayRow = element("div", "weekdays");
-    for (const label of labels) weekdayRow.append(element("div", "weekday", label));
-    const dateGrid = element("div", "dates");
-    for (const day of dates) {
-      if (!day) {
-        dateGrid.append(element("div", "day"));
-        continue;
-      }
-      const date = model.dateKey(calendar.year, calendar.month, day);
-      const note = calendar.notes[date];
-      const button = element("button", "day");
-      button.type = "button";
-      button.dataset.date = date;
-      const label = `${model.months[calendar.month]} ${day}${note ? `, ${note.text}` : ""}`;
-      button.setAttribute("aria-label", label);
-      if (note) button.title = note.text;
-      button.append(element("span", "day-number", day));
-      if (note?.text) button.append(element("span", `date-note${note.accent ? " accent" : ""}`, note.text));
-      dateGrid.append(button);
-    }
-    grid.append(weekdayRow, dateGrid);
-
-    const objects = element("div", "objects");
-    for (const item of calendar.objects) {
-      const isSelected = item.id === selectedId;
-      const node = element("button", `page-object${isSelected ? " selected" : ""}${item.type === "text" ? " text-object" : ""}`);
-      node.type = "button";
-      node.dataset.id = item.id;
-      node.setAttribute("aria-label", itemLabel(item));
-      node.setAttribute("aria-pressed", String(isSelected));
-      position(node, item);
-      if (item.type === "text") {
-        node.textContent = item.text;
-        node.style.color = item.color;
-      } else {
-        const image = element("img");
-        image.src = item.type === "sticker" ? asset(item.sticker) : item.src;
-        image.alt = "";
-        image.draggable = false;
-        node.append(image);
-      }
-      objects.append(node);
-    }
-    content.append(heading, grid, objects);
-    paper.replaceChildren(content);
-  }
-
   function render() {
     const calendar = current();
     byId("documents").replaceChildren(...calendars.map(saved => new Option(calendarLabel(saved), saved.id)));
@@ -240,7 +128,7 @@
     const colors = model.colorsFor(calendar);
     for (const [key, input] of colorInputs) input.value = colors[key];
     renderSelection();
-    renderPaper();
+    view.render(calendar, selectedId);
     renderHistory();
   }
 
@@ -248,7 +136,7 @@
     activeId = calendar.id;
     selectedId = "";
     render();
-    persist(changed);
+    persist(changed, true);
   }
 
   function addCalendar(calendar) {
@@ -298,14 +186,14 @@
 
   async function ready() {
     try {
-      database = await openDatabase();
-      const saved = await loadLibrary();
+      library = await CalendarLibrary.open();
+      const saved = library.initial;
       if (saved?.calendars?.length) {
         calendars = saved.calendars;
         activeId = saved.activeId;
       }
     } catch {
-      database = undefined;
+      library = undefined;
     }
     let additions = [];
     if (!calendars.length) {
@@ -333,8 +221,7 @@
     input.id = `page-${key}`;
     input.type = "color";
     input.addEventListener("input", () => {
-      const content = paper.querySelector(".paper-content");
-      if (content) content.style.setProperty(`--page-${key}`, input.value);
+      view.setColor(key, input.value);
     });
     input.addEventListener("change", () => commit(calendar => {
       calendar.colors = { ...model.colorsFor(calendar), [key]: input.value };
@@ -409,7 +296,7 @@
     commit(calendar => {
       if (text) calendar.notes[activeDay] = { text, accent };
       else delete calendar.notes[activeDay];
-    });
+    }, () => view.renderDates(current()));
     paper.querySelector(`[data-date="${activeDay}"]`)?.focus();
   });
   for (const button of document.querySelectorAll("[data-close]")) {
@@ -496,6 +383,7 @@
       commit(calendar => {
         const item = selected();
         calendar.objects.splice(calendar.objects.indexOf(item), 1);
+        item.preset = false;
         calendar.objects[put](item);
       });
     });

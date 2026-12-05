@@ -9,7 +9,7 @@ const { execFile, spawn } = require("node:child_process");
 const { setTimeout: pause } = require("node:timers/promises");
 const { promisify } = require("node:util");
 
-require("../calendar.js");
+require("../src/calendar.js");
 const model = globalThis.CalendarModel;
 const root = path.resolve(__dirname, "..");
 const url = pathToFileURL(path.join(root, "index.html")).href;
@@ -104,6 +104,8 @@ async function withBrowser(directory, phase, check, fragment = "") {
     const saved = () => until("browser autosave", () => evaluate(`document.querySelector('#save-status')?.textContent === 'Saved on this device'`));
     await saved();
     assert.equal(await evaluate("location.protocol"), "file:");
+    assert.equal(await evaluate("htmx.version"), "2.0.11");
+    assert.equal(await evaluate("htmx.config.allowEval"), false);
 
     const selector = value => `document.querySelector(${JSON.stringify(value)})`;
     const click = value => evaluate(`${selector(value)}.click()`);
@@ -220,20 +222,31 @@ async function main() {
       assert.equal(await ui.evaluate("document.querySelector('#scheme').value"), "custom");
       await ui.click("#undo");
       assert.equal(await ui.evaluate(gridColor), "#82a7be");
+      const sticker = await ui.evaluate("document.querySelector('#calendar-objects .page-object').dataset.id");
+      await ui.click(`[data-id="${sticker}"]`);
+      await ui.click("#raise");
+      await ui.click('[data-theme="plain"]');
+      assert.ok(await ui.evaluate(`document.querySelector('#calendar-objects [data-id="${sticker}"]')`));
+      await ui.click("#undo");
       console.log("PASS — December deep link, Christmas Day, all Christmas illustrations, preset and custom colors, and color undo");
 
+      await ui.evaluate(`window.calendarSwaps = 0;
+        document.getElementById('calendar-dates').addEventListener('htmx:afterSwap', () => window.calendarSwaps++); true`);
       const updateNote = async text => {
         await ui.click(`[data-date="${date}"]`);
         await ui.fill("#day-note", text);
         await ui.click("#day-form .primary");
         assert.equal(await ui.evaluate(note), text);
+        assert.equal(await ui.evaluate("document.activeElement.dataset.date"), date);
       };
       await ui.fill("#documents", original.id, true);
       assert.equal(await ui.evaluate("document.querySelectorAll('button.day').length"), 30);
       await ui.fill("#documents", await ui.evaluate("document.querySelector('#documents').options[1].value"), true);
       assert.equal(await ui.evaluate("document.querySelector('.paper-content').dataset.theme"), "dotted");
       await ui.fill("#documents", await ui.evaluate("document.querySelector('#documents').options[0].value"), true);
+      const swapsBeforeNote = await ui.evaluate("window.calendarSwaps");
       await updateNote("Draft release\nBring pie");
+      assert.equal(await ui.evaluate("window.calendarSwaps"), swapsBeforeNote + 1);
       await ui.click("#undo");
       assert.equal(await ui.evaluate(note), undefined);
       await ui.click("#redo");
@@ -260,18 +273,21 @@ async function main() {
       assert.equal(first.calendar.notes[date].text, "Draft release\nBring pie");
       assert.equal(model.colorsFor(first.calendar).grid, "#695a80");
 
-      await updateNote("Final release\nBring cider");
+      await ui.evaluate(`window.photoNodeBeforeEdit = ${photo}; true`);
+      await updateNote("Final release\nBring <b>cider</b>");
+      assert.ok(await ui.evaluate(`window.photoNodeBeforeEdit === ${photo}`));
+      assert.equal(await ui.evaluate(`document.querySelector('[data-date="${date}"] .date-note b') === null`), true);
       await ui.click('button.page-object:has(img[src^="data:image/"])');
       await ui.fill("#rotation", "-29", true);
       await ui.fill("#scheme", "winter", true);
       second = await saveRelease(ui, directory);
       assert.notEqual(first.filepath, second.filepath);
       assert.ok(first.calendar.releaseSavedAt < second.calendar.releaseSavedAt);
-      assert.equal(second.calendar.notes[date].text, "Final release\nBring cider");
+      assert.equal(second.calendar.notes[date].text, "Final release\nBring <b>cider</b>");
       await ui.saved();
       await ui.reload();
-      assert.equal(await ui.evaluate(note), "Final release\nBring cider");
-      console.log("PASS — file-based app with web requests blocked, both layouts, note editing, undo/redo, image dragging and rotation, two downloads, and autosave after reload");
+      assert.equal(await ui.evaluate(note), "Final release\nBring <b>cider</b>");
+      console.log("PASS — offline HTMX swaps, date focus, literal note markup, unchanged photo nodes, new layering, and autosave after reload");
     }, `#calendar=${model.christmasId}`);
 
     const restored = await recoverFromGit(directory, [second, first]);
@@ -303,7 +319,7 @@ async function main() {
       await ui.fill("#documents", finalId, true);
       await ui.saved();
       await ui.reload();
-      assert.equal(await ui.evaluate(note), "Final release\nBring cider");
+      assert.equal(await ui.evaluate(note), "Final release\nBring <b>cider</b>");
       assert.equal(await ui.evaluate("document.querySelector('#documents').options.length"), starters.length + 2);
       console.log("PASS — both releases in a fresh profile with their original notes, colors, embedded photo, placement, size, and rotation");
 
@@ -322,6 +338,43 @@ async function main() {
       assert.equal((pdf.match(/\/Type\s*\/Page\b/g) || []).length, 1);
       assert.match(pdf, /\/MediaBox\s*\[0 0 792 612\]/);
       console.log("PASS — layout reuse for a six-week month with fresh dates and one landscape Letter PDF page");
+
+      const conflict = await ui.evaluate(`(async () => {
+        const [firstTab, secondTab] = await Promise.all([CalendarLibrary.open(), CalendarLibrary.open()]);
+        const id = firstTab.initial.activeId;
+        const baseline = firstTab.initial.calendars.find(calendar => calendar.id === id);
+        await firstTab.save(id, [{ ...baseline, name: 'First tab edit' }]);
+        await secondTab.save(id, [{ ...baseline, name: 'Second tab edit' }]);
+        await secondTab.save(id, [{ ...baseline, name: 'Second tab follow-up' }]);
+        const { initial } = await CalendarLibrary.open();
+        const original = initial.calendars.find(calendar => calendar.id === id);
+        const copies = initial.calendars.filter(calendar => calendar.recoveredCopy);
+        return [original.name, copies.length, copies[0].name, initial.activeId === copies[0].id];
+      })()`);
+      assert.deepEqual(conflict, ["First tab edit", 1, "Second tab follow-up", true]);
+      console.log("PASS — conflicting calendar edits survive in both the original and one recovered copy");
+
+      const afterRetry = await ui.evaluate(`(async () => {
+        const tab = await CalendarLibrary.open();
+        const id = tab.initial.activeId;
+        const active = tab.initial.calendars.find(calendar => calendar.id === id);
+        const other = tab.initial.calendars.find(calendar => calendar.id !== id).id;
+        const put = IDBObjectStore.prototype.put;
+        let failed = false;
+        IDBObjectStore.prototype.put = function () { this.transaction.abort(); };
+        try {
+          await tab.save(id, [{ ...active, name: 'Edit preserved after a failed save' }]);
+        } catch {
+          failed = true;
+        } finally {
+          IDBObjectStore.prototype.put = put;
+        }
+        await tab.save(other);
+        const { initial } = await CalendarLibrary.open();
+        return [failed, initial.activeId === other, initial.calendars.find(calendar => calendar.id === id).name];
+      })()`);
+      assert.deepEqual(afterRetry, [true, true, "Edit preserved after a failed save"]);
+      console.log("PASS — switching calendars retries an interrupted autosave before reporting success");
     });
   } finally {
     const owned = await fs.realpath(directory);
