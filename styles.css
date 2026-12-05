@@ -177,7 +177,8 @@ dialog { width: min(430px, calc(100% - 28px)); border: 1px solid var(--line); bo
 dialog::backdrop { background: #2d211b62; }
 dialog h2 { font: 700 1.45rem Georgia, serif; margin-bottom: 16px; }
 #months-dialog { width: min(780px, calc(100% - 28px)); }
-.month-gallery-header { display: flex; gap: 14px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.month-gallery-header { display: flex; flex-wrap: wrap; gap: 10px 14px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.gallery-fields { display: flex; flex-wrap: wrap; gap: 8px; }
 .month-gallery-header h2, .month-gallery-header .field { margin-bottom: 0; }
 .month-gallery-header input { max-width: 96px; }
 .month-gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }

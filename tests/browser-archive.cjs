@@ -243,6 +243,7 @@ async function main() {
   const legacy = JSON.stringify({ format: "calendar-studio", version: 1, calendar: original });
   assert.equal(model.readCalendar(legacy).notes["2026-11-26"].text, "Thanksgiving");
   assert.equal(model.readCalendar(legacy).scheme, "default");
+  assert.equal(model.readCalendar(legacy).holidayRegion, "us");
   assert.equal(model.pageFormat(model.readCalendar(legacy)).label, "US Letter · Landscape");
   assert.equal(model.monthThemes.length, 12);
   assert.ok(model.monthThemes.every(theme => model.themeObjects(theme).length > 0));
@@ -255,11 +256,31 @@ async function main() {
   assert.equal(presets.create(2026, 10).notes["2026-11-26"].text, "Thanksgiving");
   assert.equal(presets.create(2026, 11).notes["2026-12-04"].text, "Hanukkah begins at sundown");
   assert.match(presets.create(2027, 11).notes["2027-12-24"].text, /Christmas Eve\nHanukkah/);
-  for (let month = 0; month < 12; month++) {
-    const template = presets.create(2026, month);
-    assert.equal(template.objects.length, 6);
-    assert.ok(template.objects.every(item => existsSync(path.join(root, "assets", `${item.sticker}.png`))));
-    assert.equal(model.readCalendar(model.writeCalendar(template).contents).objects.length, 6);
+  const canadianJuly = presets.create(2026, 6, "", "ca");
+  const combinedJuly = presets.create(2026, 6, "", "both");
+  assert.equal(canadianJuly.notes["2026-07-01"].text, "Canada Day");
+  assert.equal(canadianJuly.notes["2026-07-04"], undefined);
+  assert.equal(presets.create(2026, 6).notes["2026-07-01"], undefined);
+  assert.equal(combinedJuly.notes["2026-07-04"].text, "Independence Day");
+  assert.equal(combinedJuly.notes["2026-07-01"].text, "Canada Day");
+  assert.equal(presets.create(2024, 2, "", "ca").notes["2024-03-29"].text, "Good Friday");
+  assert.equal(presets.create(2026, 4, "", "ca").notes["2026-05-18"].text, "Victoria Day");
+  assert.equal(presets.create(2027, 4, "", "ca").notes["2027-05-24"].text, "Victoria Day");
+  assert.match(presets.create(2026, 8, "", "ca").notes["2026-09-30"].text, /Truth and Reconciliation/);
+  assert.match(presets.create(2026, 9, "", "both").notes["2026-10-12"].text, /^Thanksgiving \(Canada\)\n/);
+  assert.equal(presets.create(2026, 10, "", "both").notes["2026-11-26"].text, "Thanksgiving (U.S.)");
+  assert.equal(presets.create(2026, 10, "", "both").notes["2026-11-11"].text, "Remembrance Day\nVeterans Day");
+  assert.equal(presets.create(2026, 11, "", "both").notes["2026-12-25"].text, "Christmas Day");
+  assert.equal(presets.create(2026, 11, "", "ca").notes["2026-12-26"].text, "Boxing Day");
+  for (const region of Object.keys(model.holidayRegions)) {
+    for (let month = 0; month < 12; month++) {
+      const template = presets.create(2026, month, "", region);
+      assert.equal(template.objects.length, 6);
+      assert.ok(template.objects.every(item => existsSync(path.join(root, "assets", `${item.sticker}.png`))));
+      const reopened = model.readCalendar(model.writeCalendar(template).contents);
+      assert.equal(reopened.objects.length, 6);
+      assert.equal(reopened.holidayRegion, region);
+    }
   }
   assert.throws(() => model.readCalendar(legacy.replace('"version":1', '"version":99')));
   const savedPreset = { ...original, scheme: "winter", colors: { grid: "#695a80" } };
@@ -614,9 +635,44 @@ async function main() {
       assert.equal(await ui.evaluate("document.querySelectorAll('.add-tools .add-icon').length"), 3);
       await ui.click("#add-sticker");
       assert.match(await ui.evaluate("document.getElementById('sticker-list').textContent"), /Labor Day tools/);
+      assert.match(await ui.evaluate("document.getElementById('regional-sticker-list').textContent"), /Canada Day maple leaf/);
       assert.match(await ui.evaluate("document.getElementById('more-stickers').textContent"), /Hanukkah dreidel/);
       await ui.click("#sticker-dialog [data-close]");
       console.log("PASS — year gallery, editable holiday dates, draft reopening, and grouped sticker picker");
+
+      const july4 = "document.querySelector('[data-date=\"2027-07-04\"] .date-note')?.textContent";
+      const july1 = "document.querySelector('[data-date=\"2027-07-01\"] .date-note')?.textContent";
+      const july = '#month-gallery [data-month="6"]';
+      await ui.click("#browse-months");
+      assert.equal(await ui.evaluate("document.getElementById('browse-holidays').value"), "us");
+      await ui.fill("#browse-holidays", "ca", true);
+      await ui.click(july);
+      assert.equal(await ui.evaluate(july1), "Canada Day");
+      assert.equal(await ui.evaluate(july4), undefined);
+      await ui.fill("#name", "Canadian July", true);
+      await ui.click("#browse-months");
+      assert.equal(await ui.evaluate("document.getElementById('browse-holidays').value"), "ca");
+      await ui.fill("#browse-holidays", "both", true);
+      await ui.click(july);
+      assert.equal(await ui.evaluate(july1), "Canada Day");
+      assert.equal(await ui.evaluate(july4), "Independence Day");
+      assert.equal(await ui.evaluate("document.getElementById('name').value"), "");
+      const dualFile = await saveRelease(ui, directory, "July-2027-Summer days-US-and-Canada");
+      assert.equal(dualFile.calendar.holidayRegion, "both");
+      await ui.click("#browse-months");
+      await ui.fill("#browse-holidays", "ca", true);
+      await ui.click(july);
+      assert.equal(await ui.evaluate("document.getElementById('name').value"), "Canadian July");
+      await ui.click("#items-mode");
+      await ui.click("#add-sticker");
+      await ui.click("#regional-stickers summary");
+      await ui.click('#regional-sticker-list button:has(img[src$="orange-shirt.png"])');
+      assert.equal(await ui.evaluate('document.querySelector(\'.paper .page-object.selected img[src$="orange-shirt.png"]\').decode().then(() => true)'), true);
+      await ui.click("#new-calendar");
+      assert.equal(await ui.evaluate("document.getElementById('new-holidays').value"), "ca");
+      assert.equal(await ui.evaluate("document.getElementById('new-month').value"), "7");
+      await ui.click("#new-dialog [data-close]");
+      console.log("PASS — Canadian and combined holiday dates, separate drafts, save format, and next-month inheritance");
     }, { reducedMotion: true });
 
     await withBrowser(directory, "working-folder-profile", async ui => {

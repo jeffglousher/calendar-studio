@@ -19,7 +19,7 @@ The portable HTML copy lets you choose a working folder from **Calendar history*
 
 ## Make a calendar
 
-1. Choose **Browse months…**, enter a year, and pick a ready-to-edit month. Each preset has its own arrangement, editable holiday notes, and movable stickers. Returning to the same month from the gallery reopens its browser draft.
+1. Choose **Browse months…**, enter a year, and pick a holiday edition and month. Each preset has its own arrangement, editable holiday notes, and movable stickers. Returning to the same month and edition reopens its browser draft.
 2. **New calendar…** suggests the month following the one on screen, including January after December. Use the suggested monthly preset, choose a different theme for an empty grid, or reuse your current layout. **Calendar settings** holds the date, theme, colors, and page format.
 3. Select a date to open its note editor. Clear the text and save to remove it. Use **Highlight this note** for special days. Select a date again to read the full note.
 4. Open **Page items** to add a photo, sticker, or text. An ellipsis marks buttons that open a dialog or file picker. The sticker picker starts with art for the displayed month. Select artwork to adjust it, and use **All items** to return to the list. Drag artwork on the page or move it with the arrow keys while it has focus.
@@ -27,7 +27,11 @@ The portable HTML copy lets you choose a working folder from **Calendar history*
 
 ## Holidays in the monthly presets
 
-The presets apply the current recurring U.S. federal holiday rules to the selected year. Fixed-date holidays use their calendar dates. The presets also include popular occasions such as Valentine’s Day, St. Patrick’s Day, Earth Day, Mother’s Day, Father’s Day, and Halloween. Easter uses the Western Gregorian date. Lunar New Year uses the Chinese calendar and Hanukkah is marked on its first evening. [U.S. Office of Personnel Management](https://www.opm.gov/frequently-asked-questions/pay-and-leave-faq/pay-administration/what-are-federal-holidays) · [U.S. Naval Observatory](https://aa.usno.navy.mil/faq/easter) · [Hong Kong Observatory](https://www.hko.gov.hk/en/gts/time/calendar/pdf/files/2026e.pdf) · [Hebcal](https://www.hebcal.com/holidays/chanukah-2026)
+Choose **United States**, **Canada**, or **U.S. + Canada** under **Holidays** in **Browse months…** or when creating a monthly preset. New calendars inherit the edition of the open calendar. Saved versions carry the edition, and older files use the U.S. edition.
+
+The editions use current recurring federal dates for the selected year and put fixed-date holidays on their calendar dates. They also include selected family occasions. The combined edition labels the two Thanksgivings by country. Easter and Canadian Good Friday use the Western Gregorian date. Lunar New Year uses the Chinese calendar and Hanukkah is marked on its first evening. [U.S. Office of Personnel Management](https://www.opm.gov/frequently-asked-questions/pay-and-leave-faq/pay-administration/what-are-federal-holidays) · [Government of Canada general holidays](https://www.canada.ca/en/services/jobs/workplace/federal-labour-standards/vacations-holidays.html) · [Canadian commemorative dates](https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/canadian-symbols.html) · [U.S. Naval Observatory](https://aa.usno.navy.mil/faq/easter) · [Hong Kong Observatory](https://www.hko.gov.hk/en/gts/time/calendar/pdf/files/2026e.pdf) · [Hebcal](https://www.hebcal.com/holidays/chanukah-2026)
+
+**Page items → Sticker… → U.S. and Canadian stickers** has regional artwork for any calendar. Month-specific artwork also appears under **For this month**.
 
 ## Keep old releases
 
@@ -54,6 +58,17 @@ Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome o
 - `vendor/htmx/` contains [HTMX 2.0.11](https://github.com/bigskysoftware/htmx/releases/tag/v2.0.11) and its [0BSD license](vendor/htmx/LICENSE). The editor loads this local copy and uses no HTMX requests.
 - `assets/` contains original seasonal sticker PNGs. The built-in image generator made transparent watercolor and colored-pencil sticker sheets, which were split into individual editable stickers.
 - [`assets/brand/`](assets/brand/) contains the app logo and the Windows shortcut icon. The logo was made with the built-in image generator and packaged in seven Windows icon sizes.
+
+<details>
+<summary>U.S. and Canadian artwork prompts and sticker files</summary>
+
+The built-in image generator produced the sheet. The cropped stickers are [Canada Day maple](assets/canada-maple.png), [Victoria Day crown](assets/victoria-crown.png), [Orange Shirt Day](assets/orange-shirt.png), [Boxing Day gift](assets/boxing-day-gift.png), [Canadian harvest](assets/maple-harvest.png), [ice skates](assets/ice-skates.png), [maple syrup](assets/maple-syrup.png), [Remembrance Day candle](assets/remembrance-candle.png), [Good Friday lilies](assets/good-friday-lilies.png), [U.S. parade bunting](assets/parade-bunting.png), [picnic basket](assets/picnic-basket.png), and [canoe and pine](assets/canoe-pines.png).
+
+> Create one transparent watercolor-and-colored-pencil sticker sheet for printable U.S. and Canadian family calendars, 12 isolated illustrations in exactly four columns by three rows. Landscape 4:3 or similar. Every object stays well inside its equal-size cell with generous true-alpha gutters, centered and readable at one inch. Match cozy storybook watercolor, gentle colored-pencil texture, clean contours, recognizable silhouettes. Row 1 left to right: a red maple leaf and two tiny red-and-white streamers for Canada Day, unbranded; a generic gold crown with small lilac sprigs for Victoria Day; a simple plain orange short-sleeved T-shirt for Orange Shirt Day, dignified and with no decoration, words, slogan or logo; an opened cranberry gift box tied with ribbon for Boxing Day, no text. Row 2 left to right: Canadian harvest basket of apples, a small squash and two russet maple leaves; a pair of ivory ice skates with a forest-green knit scarf; a tiny unlabelled glass bottle of amber maple syrup alongside a red maple leaf; a solemn ivory remembrance candle with one natural red poppy and dark foliage, without badge or insignia. Row 3 left to right: a modest small wooden cross with two white spring lilies for Good Friday; a short U.S. holiday parade bunting of navy, red and cream pennants with individual stars; a woven summer picnic basket with a blue gingham napkin and apple; a tiny red canoe next to a pine sprig and two ripples, all as one compact sticker. No text, labels, trademarked designs, frames, colored background, or pieces extending into neighboring cells.
+
+> Remove the entire background and translucent haze from this exact 12-sticker sheet. Keep all twelve illustrated subjects with their original watercolor and colored-pencil style, arrangement, and generous space in the four-column by three-row grid. Preserve the pale white skates, lilies, candles, ribbons and other painted material inside their illustrated subject silhouettes. Remove every shadow, parchment tint, color haze, speckle and pixel outside those silhouettes, leaving fully zero-alpha clear transparent gutters and clear corners in every cell. The output is an isolated die-cut sticker sheet. Do not add borders, checkerboard, replacement background, extra subjects, text, or scene elements.
+
+</details>
 
 <details>
 <summary>Holiday artwork prompts and sticker files</summary>

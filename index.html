@@ -173,7 +173,10 @@
   <dialog id="months-dialog" aria-labelledby="months-title">
     <header class="month-gallery-header">
       <h2 id="months-title">Browse months</h2>
-      <label class="field">Year<input id="browse-year" type="number" min="1900" max="2199" step="1" required></label>
+      <div class="gallery-fields">
+        <label class="field">Year<input id="browse-year" type="number" min="1900" max="2199" step="1" required></label>
+        <label class="field">Holidays<select id="browse-holidays"></select></label>
+      </div>
     </header>
     <div id="month-gallery" class="month-gallery"></div>
     <div class="dialog-actions"><button type="button" class="button" data-close>Close</button></div>
@@ -188,6 +191,7 @@
       <label class="field">Name on page<input id="new-name" maxlength="60" placeholder="Optional"></label>
       <div id="new-theme-field">
         <label class="field">Theme<select id="new-theme" aria-describedby="preset-hint"></select></label>
+        <label id="new-holidays-field" class="field">Holidays<select id="new-holidays"></select></label>
         <p id="preset-hint" class="tool-note">The monthly preset includes holiday notes and artwork.</p>
       </div>
       <label class="check-field"><input id="reuse-layout" type="checkbox"> Reuse the open calendar’s layout, colors, and page items</label>
@@ -208,6 +212,10 @@
       <h3 id="month-stickers-title">For this month</h3>
       <div id="sticker-list" class="sticker-list"></div>
     </section>
+    <details id="regional-stickers" class="advanced-panel">
+      <summary>U.S. and Canadian stickers</summary>
+      <div id="regional-sticker-list" class="sticker-list"></div>
+    </details>
     <details id="all-stickers" class="advanced-panel">
       <summary>More stickers</summary>
       <div id="more-stickers" class="sticker-list"></div>

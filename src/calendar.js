@@ -8,6 +8,7 @@ globalThis.CalendarModel = (() => {
   };
   const monthThemes = ["winter", "hearts", "spring", "spring", "spring", "summer", "summer", "summer", "woodland", "halloween", "woodland", "christmas"];
   const years = { first: 1900, last: 2199 };
+  const holidayRegions = { us: "United States", ca: "Canada", both: "U.S. + Canada" };
   const paperSizes = {
     letter: { name: "US Letter", short: 8.5, long: 11 },
     a4: { name: "A4", short: 210 / 25.4, long: 297 / 25.4 },
@@ -32,6 +33,12 @@ globalThis.CalendarModel = (() => {
     christmas: palettes.festive,
     plain: { ...palettes.mono, highlight: "#a64030" },
   };
+  const regionalStickers = {
+    "canada-maple": "Canada Day maple leaf", "victoria-crown": "Victoria Day crown", "orange-shirt": "Orange Shirt Day",
+    "boxing-day-gift": "Boxing Day gift", "maple-harvest": "Canadian harvest basket", "ice-skates": "Ice skates and scarf",
+    "maple-syrup": "Maple syrup", "remembrance-candle": "Remembrance Day candle", "good-friday-lilies": "Good Friday lilies",
+    "parade-bunting": "U.S. parade bunting", "picnic-basket": "Summer picnic basket", "canoe-pines": "Canoe and pine",
+  };
   const stickers = {
     leaves: "Fall leaves", pumpkin: "Pumpkin", hedgehog: "Hedgehog", squirrel: "Squirrel", turkey: "Turkey",
     gnome: "Gnome", socks: "Cozy socks", truck: "Pumpkin truck", wreath: "Leaf wreath", acorns: "Acorns",
@@ -43,6 +50,7 @@ globalThis.CalendarModel = (() => {
     "easter-bunny": "Easter bunny and eggs", "earth-day": "Earth Day globe", "mothers-day": "Mother’s Day flowers", "memorial-poppies": "Remembrance poppies",
     "fathers-day": "Father’s Day gift", "juneteenth-star": "Juneteenth star", "independence-fireworks": "Independence Day fireworks", "school-backpack": "Back-to-school backpack",
     "labor-day": "Labor Day tools", "veterans-day": "Veterans Day remembrance", "lunar-lanterns": "Lunar New Year lanterns", "hanukkah-dreidel": "Hanukkah dreidel and gelt",
+    ...regionalStickers,
   };
   const christmasId = "december-2026-christmas";
   const uid = () => globalThis.crypto.randomUUID();
@@ -77,6 +85,10 @@ globalThis.CalendarModel = (() => {
     const { name, short, long } = paperSizes[paperSize];
     const [width, height] = orientation === "portrait" ? [short, long] : [long, short];
     return { paperSize, orientation, width, height, label: `${name} · ${orientations[orientation]}` };
+  }
+
+  function holidayRegion(value) {
+    return typeof value === "string" && Object.hasOwn(holidayRegions, value) ? value : "us";
   }
 
   const themeStickers = {
@@ -132,7 +144,7 @@ globalThis.CalendarModel = (() => {
   }
 
   function createCalendar(year, month, theme, name = "") {
-    return { id: uid(), year, month, theme, name, weekStart: 0, scheme: "default", paperSize: "letter", orientation: "landscape", notes: {}, objects: themeObjects(theme) };
+    return { id: uid(), year, month, theme, name, weekStart: 0, scheme: "default", paperSize: "letter", orientation: "landscape", holidayRegion: "us", notes: {}, objects: themeObjects(theme) };
   }
 
   function christmasCalendar() {
@@ -185,7 +197,7 @@ globalThis.CalendarModel = (() => {
       id: uid(), year: value.year, month: value.month, theme: value.theme,
       name: typeof value.name === "string" ? value.name.slice(0, 60) : "",
       weekStart: value.weekStart, notes, objects, scheme: Object.hasOwn(schemes, value.scheme) ? value.scheme : "default",
-      paperSize, orientation,
+      paperSize, orientation, holidayRegion: holidayRegion(value.holidayRegion),
     };
     if (value.colors && typeof value.colors === "object") {
       calendar.colors = Object.fromEntries(Object.keys(colorFields).flatMap(key => {
@@ -217,11 +229,12 @@ globalThis.CalendarModel = (() => {
     delete snapshot.releaseSavedAt;
     delete snapshot.recoveredCopy;
     delete snapshot.monthPreset;
+    const edition = { ca: "-Canada", both: "-US-and-Canada" }[holidayRegion(calendar.holidayRegion)] || "";
     return {
-      filename: `${months[calendar.month]}-${calendar.year}-${label}_${stamp}.calendar`,
+      filename: `${months[calendar.month]}-${calendar.year}-${label}${edition}_${stamp}.calendar`,
       contents: JSON.stringify({ format: "calendar-studio", version: 1, savedAt, calendar: snapshot }),
     };
   }
 
-  return { months, themes, monthThemes, years, paperSizes, orientations, pageFormat, stickers, schemes, colorFields, colorsFor, monthGrid, dateKey, pageObject, themeObjects, createCalendar, starterCalendars, christmasId, christmasCalendar, clamp, readCalendar, writeCalendar };
+  return { months, themes, monthThemes, years, paperSizes, orientations, pageFormat, holidayRegions, holidayRegion, stickers, regionalStickers, schemes, colorFields, colorsFor, monthGrid, dateKey, pageObject, themeObjects, createCalendar, starterCalendars, christmasId, christmasCalendar, clamp, readCalendar, writeCalendar };
 })();
