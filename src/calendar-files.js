@@ -120,7 +120,22 @@ globalThis.CalendarFiles = (() => {
     let busy = false;
     const actionButtons = [folderButton, openButton, saveButton, openOtherButton, saveElsewhereButton, connectButton];
 
+    function showSaveCue(needsFolder) {
+      saveButton.textContent = needsFolder ? "Save version…" : "Save version";
+      if (needsFolder) saveButton.setAttribute("aria-haspopup", "dialog");
+      else saveButton.removeAttribute("aria-haspopup");
+    }
+
     function displayLocation() {
+      const connected = workspace;
+      showSaveCue(canPickFolder && !connected);
+      if (connected) {
+        connected.directory.queryPermission({ mode: "readwrite" }).then(permission => {
+          if (workspace === connected) showSaveCue(permission !== "granted");
+        }, () => {
+          if (workspace === connected) showSaveCue(true);
+        });
+      }
       const path = fixed?.path || workspace?.label;
       byId("library-location").textContent = path || "";
       location.hidden = !path;
@@ -169,7 +184,7 @@ globalThis.CalendarFiles = (() => {
       displayLocation();
       files.replaceChildren();
       folderButton.hidden = !canPickFolder;
-      folderButton.textContent = fixed ? "Connect Calendar Files" : "Choose calendar folder…";
+      folderButton.textContent = fixed ? "Connect Calendar Files…" : "Choose calendar folder…";
       if (!canPickFolder) {
         show("Folder access is unavailable in this browser. Use Open another file to browse for a saved version.");
         return;
@@ -183,6 +198,7 @@ globalThis.CalendarFiles = (() => {
         await confirmFolder(workspace.directory, fixed);
       } catch (error) {
         workspace = undefined;
+        displayLocation();
         throw error;
       }
       folderButton.hidden = await workspace.directory.queryPermission({ mode: "readwrite" }) === "granted";
@@ -304,6 +320,7 @@ globalThis.CalendarFiles = (() => {
         return;
       }
       show(`Saved a version in ${workspace.label}.`);
+      showSaveCue(false);
     }));
   }
 

@@ -7,6 +7,7 @@ globalThis.CalendarModel = (() => {
     woodland: "Woodland", halloween: "Halloween", christmas: "Christmas", dotted: "Dotted",
   };
   const monthThemes = ["winter", "hearts", "spring", "spring", "spring", "summer", "summer", "summer", "woodland", "halloween", "woodland", "christmas"];
+  const years = { first: 1900, last: 2199 };
   const paperSizes = {
     letter: { name: "US Letter", short: 8.5, long: 11 },
     a4: { name: "A4", short: 210 / 25.4, long: 297 / 25.4 },
@@ -38,6 +39,10 @@ globalThis.CalendarModel = (() => {
     "christmas-gingerbread": "Gingerbread", "christmas-presents": "Presents", "christmas-wreath": "Christmas wreath", "christmas-bells": "Jingle bells",
     "valentine-hearts": "Valentine hearts", "spring-bouquet": "Spring bouquet", "spring-butterfly": "Butterfly and wildflowers",
     "summer-beach": "Beach umbrella", "summer-melon": "Watermelon and sunshine", "halloween-cat": "Halloween cat",
+    "new-year-clock": "New Year clock", "peace-dove": "Peace dove", "patriotic-rosette": "Patriotic ribbon", shamrock: "Shamrocks",
+    "easter-bunny": "Easter bunny and eggs", "earth-day": "Earth Day globe", "mothers-day": "Mother’s Day flowers", "memorial-poppies": "Remembrance poppies",
+    "fathers-day": "Father’s Day gift", "juneteenth-star": "Juneteenth star", "independence-fireworks": "Independence Day fireworks", "school-backpack": "Back-to-school backpack",
+    "labor-day": "Labor Day tools", "veterans-day": "Veterans Day remembrance", "lunar-lanterns": "Lunar New Year lanterns", "hanukkah-dreidel": "Hanukkah dreidel and gelt",
   };
   const christmasId = "december-2026-christmas";
   const uid = () => globalThis.crypto.randomUUID();
@@ -150,7 +155,7 @@ globalThis.CalendarModel = (() => {
     const invalid = () => { throw new Error("This file does not contain a supported calendar."); };
     const isNumber = (input, min, max) => Number.isFinite(input) && input >= min && input <= max;
     const isInteger = (input, min, max) => Number.isInteger(input) && isNumber(input, min, max);
-    if (!value || !isInteger(value.year, 1900, 2199) || !isInteger(value.month, 0, 11) ||
+    if (!value || !isInteger(value.year, years.first, years.last) || !isInteger(value.month, 0, 11) ||
         !Object.hasOwn(themes, value.theme) || !isInteger(value.weekStart, 0, 1) ||
         !value.notes || typeof value.notes !== "object" || !Array.isArray(value.objects)) invalid();
 
@@ -211,11 +216,12 @@ globalThis.CalendarModel = (() => {
     const snapshot = { ...calendar };
     delete snapshot.releaseSavedAt;
     delete snapshot.recoveredCopy;
+    delete snapshot.monthPreset;
     return {
       filename: `${months[calendar.month]}-${calendar.year}-${label}_${stamp}.calendar`,
       contents: JSON.stringify({ format: "calendar-studio", version: 1, savedAt, calendar: snapshot }),
     };
   }
 
-  return { months, themes, monthThemes, paperSizes, orientations, pageFormat, stickers, schemes, colorFields, colorsFor, monthGrid, dateKey, pageObject, themeObjects, createCalendar, starterCalendars, christmasId, christmasCalendar, clamp, readCalendar, writeCalendar };
+  return { months, themes, monthThemes, years, paperSizes, orientations, pageFormat, stickers, schemes, colorFields, colorsFor, monthGrid, dateKey, pageObject, themeObjects, createCalendar, starterCalendars, christmasId, christmasCalendar, clamp, readCalendar, writeCalendar };
 })();

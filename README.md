@@ -19,11 +19,15 @@ The portable HTML copy lets you choose a working folder from **Calendar history*
 
 ## Make a calendar
 
-1. Pick an example in **Calendar history** or start a **New calendar**. Each month suggests a seasonal theme. Choose another theme or **Plain** in the new calendar dialog or later under **Calendar settings**. Set the date, printed name, and starting weekday in **Calendar details**. **Colors** controls the palette.
-2. Click a date to type a note. Clear the text and save to remove it. Use **Highlight this note** for special days. Each date box shows up to two or three lines, depending on the number of weeks. You can reopen a date to see its full note.
-3. Open **Page items** to add a photo, sticker, or text. Select an item on the page or in the list to adjust it. **All items** returns to the list, and **Calendar settings** returns to the date, theme, colors, and paper controls. Move artwork by dragging it on the page or using the arrow keys while it has focus. Photos are reduced to a maximum of 1,200 pixels on the long edge for portable saves.
-4. When starting another month, select **Reuse the open calendar’s layout, colors, and page items** to carry its artwork, format, palette, and starting weekday forward with empty date boxes. Changing a theme on an open calendar swaps its preset decorations and keeps your notes and any items you added or edited.
+1. Choose **Browse months…**, enter a year, and pick a ready-to-edit month. Each preset has its own arrangement, editable holiday notes, and movable stickers. Returning to the same month from the gallery reopens its browser draft.
+2. **New calendar…** suggests the month following the one on screen, including January after December. Use the suggested monthly preset, choose a different theme for an empty grid, or reuse your current layout. **Calendar settings** holds the date, theme, colors, and page format.
+3. Select a date to open its note editor. Clear the text and save to remove it. Use **Highlight this note** for special days. Select a date again to read the full note.
+4. Open **Page items** to add a photo, sticker, or text. An ellipsis marks buttons that open a dialog or file picker. The sticker picker starts with art for the displayed month. Select artwork to adjust it, and use **All items** to return to the list. Drag artwork on the page or move it with the arrow keys while it has focus.
 5. Open **Calendar settings → Page format** to pick US Letter or A4, then portrait or landscape. **Print / PDF** uses the chosen format. Select **Save as PDF** in the print dialog for a file. If the browser adds its own headers and footers, turn them off in the print dialog.
+
+## Holidays in the monthly presets
+
+The presets apply the current recurring U.S. federal holiday rules to the selected year. Fixed-date holidays use their calendar dates. The presets also include popular occasions such as Valentine’s Day, St. Patrick’s Day, Earth Day, Mother’s Day, Father’s Day, and Halloween. Easter uses the Western Gregorian date. Lunar New Year uses the Chinese calendar and Hanukkah is marked on its first evening. [U.S. Office of Personnel Management](https://www.opm.gov/frequently-asked-questions/pay-and-leave-faq/pay-administration/what-are-federal-holidays) · [U.S. Naval Observatory](https://aa.usno.navy.mil/faq/easter) · [Hong Kong Observatory](https://www.hko.gov.hk/en/gts/time/calendar/pdf/files/2026e.pdf) · [Hebcal](https://www.hebcal.com/holidays/chanukah-2026)
 
 ## Keep old releases
 
@@ -42,6 +46,7 @@ Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome o
 ## Project files
 
 - `src/calendar.js` holds date calculations, layouts, and the versioned calendar file format.
+- `src/calendar-presets.js` holds the twelve illustrated month designs and recurring holiday rules.
 - `src/calendar-view.js` renders the calendar and uses [HTMX’s swap API](https://htmx.org/api/#swap) to update date and title markup generated in the browser. Photos and stickers use separate DOM controls.
 - `src/calendar-library.js` handles IndexedDB storage and concurrent saves. `src/studio.js` connects the editor controls to the model, view, and library.
 - `src/calendar-files.js` handles file selection, working folders, and editable file copies.
@@ -49,6 +54,17 @@ Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome o
 - `vendor/htmx/` contains [HTMX 2.0.11](https://github.com/bigskysoftware/htmx/releases/tag/v2.0.11) and its [0BSD license](vendor/htmx/LICENSE). The editor loads this local copy and uses no HTMX requests.
 - `assets/` contains original seasonal sticker PNGs. The built-in image generator made transparent watercolor and colored-pencil sticker sheets, which were split into individual editable stickers.
 - [`assets/brand/`](assets/brand/) contains the app logo and the Windows shortcut icon. The logo was made with the built-in image generator and packaged in seven Windows icon sizes.
+
+<details>
+<summary>Holiday artwork prompts and sticker files</summary>
+
+The built-in image generator produced two sheets. Cropped artwork is in [assets](assets), from `new-year-clock.png` through the occasion-specific stickers, including `lunar-lanterns.png` and `hanukkah-dreidel.png`. The exact files are named in [the sticker catalog](src/calendar.js).
+
+> Create one genuinely transparent landscape sticker sheet for a printable family calendar. Exactly eight separate original watercolor and colored-pencil stickers in a strict four-column by two-row grid, with equal cells and generous fully transparent gutters. Each illustration compact, visually bold and centered well inside its cell, readable at 1 inch, cozy storybook treatment, tasteful warm color, visible fine texture, and clean silhouettes. All eight isolated, no text or characters, no calendar grid, no opaque background, no frames, no shadows or marks crossing the gutters. Top row left to right: a midnight New Year clock with antique gold and blue star confetti, clock face with plain tick marks; a white dove carrying an olive sprig on soft sky-blue accents; a small stars-and-stripes patriotic rosette ribbon with red, ivory and navy; a four-leaf clover and green shamrock sprig. Bottom row left to right: a little brown Easter bunny peeking from behind a compact nest of pastel painted eggs; a blue and green Earth globe cradled by young leaves; a pink peony bouquet in a cream envelope with a rose heart seal; a small solemn remembrance arrangement of two red poppies and dark green leaves.
+
+> Create one genuinely transparent landscape sticker sheet for a printable family calendar. Exactly eight separate original watercolor and colored-pencil stickers in a strict four-column by two-row grid, with equal cells and generous fully transparent gutters. Each illustration compact, visually bold and centered well inside its cell, readable at 1 inch, cozy storybook treatment, tasteful warm color, visible fine texture, and clean silhouettes. All eight isolated, no text or characters, no calendar grid, no opaque background, no frames, no shadows or marks crossing the gutters. Top row left to right: a blue wrapped Father's Day gift with a navy bow and a paperback book; a white five-pointed star with a white burst on a small red and dark navy flag, with a gently rising curved divide between its red lower half and blue upper half for Juneteenth; a compact grouping of red and blue Independence Day fireworks with gold stars; a blue back-to-school backpack with an orange pencil and a small red apple. Bottom row left to right: a yellow work hard hat with a steel wrench, grouped together; a folded triangular navy flag with white stars and a small olive branch, a quiet Veterans Day motif; two warm red hanging Lunar New Year lanterns with golden tassels; a blue wooden dreidel and a small pile of gold chocolate coins for Hanukkah, with a decorative star instead of lettering.
+
+</details>
 
 <details>
 <summary>Seasonal artwork prompt</summary>

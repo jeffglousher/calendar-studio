@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="styles.css">
   <script defer src="vendor/htmx/htmx.min.js"></script>
   <script defer src="src/calendar.js"></script>
+  <script defer src="src/calendar-presets.js"></script>
   <script defer src="src/calendar-library.js"></script>
   <script defer src="src/windows-workspace.js"></script>
   <script defer src="src/calendar-files.js"></script>
@@ -39,9 +40,9 @@
   <header class="topbar" inert>
     <a class="brand" href="#workspace"><img class="brand-mark" src="assets/brand/calendar-studio.png" width="36" height="36" alt=""> Calendar Studio</a>
     <div class="top-actions">
-      <button id="open-file" class="button">Calendar history</button>
+      <button id="open-file" class="button" aria-haspopup="dialog">Calendar history…</button>
       <button id="save-file" class="button">Save version</button>
-      <button id="print" class="button primary">Print / PDF</button>
+      <button id="print" class="button primary" aria-haspopup="dialog">Print / PDF…</button>
     </div>
   </header>
   <main id="workspace" class="workspace" inert>
@@ -52,7 +53,10 @@
         <p id="save-status" role="status">Opening your calendars…</p>
         <p id="folder-status" role="status"></p>
       </div>
-      <button id="new-calendar" class="button primary">＋ New calendar</button>
+      <div class="calendar-actions">
+        <button id="browse-months" class="button primary" aria-haspopup="dialog">Browse months…</button>
+        <button id="new-calendar" class="button" aria-haspopup="dialog">＋ New calendar…</button>
+      </div>
     </header>
     <div class="editor">
       <section class="preview-panel" aria-label="Calendar page">
@@ -66,13 +70,13 @@
           </article>
         </div>
         <div class="preview-footer">
-          <p>Click a date to add a note. Drag an item to move it.</p>
+          <p>Select a date to open its note editor. Drag artwork to move it.</p>
         </div>
       </section>
       <aside class="sidebar" aria-label="Calendar tools">
         <div class="editor-switch" role="group" aria-label="Editor controls">
-          <button type="button" class="button" id="settings-mode" aria-controls="calendar-settings" aria-pressed="true">Calendar settings</button>
-          <button type="button" class="button" id="items-mode" aria-controls="page-items" aria-pressed="false">Page items</button>
+          <button type="button" class="button" id="settings-mode" aria-controls="calendar-settings" aria-pressed="true"><span aria-hidden="true">⚙</span> Calendar settings</button>
+          <button type="button" class="button" id="items-mode" aria-controls="page-items" aria-pressed="false"><span aria-hidden="true">▧</span> Page items</button>
         </div>
         <div id="calendar-settings" class="settings-group">
           <div class="panel">
@@ -103,9 +107,9 @@
         <div id="page-items" class="panel" hidden>
           <div id="item-browser">
             <div class="add-tools" role="group" aria-label="Add to the page">
-              <button id="add-photo" class="button">Add photo</button>
-              <button id="add-sticker" class="button">Add sticker</button>
-              <button id="add-text" class="button">Add text</button>
+              <button id="add-photo" class="button" aria-haspopup="dialog"><span class="add-icon photo-icon" aria-hidden="true"></span>Photo…</button>
+              <button id="add-sticker" class="button" aria-haspopup="dialog"><span class="add-icon sticker-icon" aria-hidden="true">✦</span>Sticker…</button>
+              <button id="add-text" class="button" aria-haspopup="dialog"><span class="add-icon text-icon" aria-hidden="true">Aa</span>Text…</button>
             </div>
             <h2 id="item-list-title" class="item-list-title">Items on this page</h2>
             <p id="empty-items" class="tool-note" hidden>No items on this page yet.</p>
@@ -114,7 +118,7 @@
           <section id="object-controls" aria-labelledby="selected-item" hidden>
             <button id="deselect" class="button item-back" type="button">← All items</button>
             <h2 id="selected-item" tabindex="-1"></h2>
-            <button id="edit-text" class="button" type="button" hidden>Edit text…</button>
+            <button id="edit-text" class="button" type="button" aria-haspopup="dialog" hidden>Edit text…</button>
             <label id="object-color-field" class="field color-field" hidden>Text color<input id="object-color" type="color"></label>
             <label class="field slider-field"><span>Size <output id="size-value"></output></span><input id="size" type="range" min="3" max="70" step="1"></label>
             <label class="field slider-field"><span>Rotate <output id="rotation-value"></output></span><input id="rotation" type="range" min="-180" max="180" step="1"></label>
@@ -140,15 +144,15 @@
       <h3 id="saved-calendars-title">Saved versions in your local folder</h3>
       <p id="library-location"></p>
       <p id="library-status" role="status"></p>
-      <button id="choose-folder" class="button" type="button" hidden>Connect Calendar Files</button>
+      <button id="choose-folder" class="button" type="button" aria-haspopup="dialog" hidden>Connect Calendar Files…</button>
       <ul id="calendar-files" class="calendar-files"></ul>
     </section>
     <label class="field draft-picker">Drafts in this browser<select id="documents"></select></label>
     <details id="file-options" class="advanced-panel">
       <summary>Other file options</summary>
       <div class="file-actions">
-        <button id="open-other-file" class="button" type="button">Open another file…</button>
-        <button id="save-elsewhere" class="button" type="button">Save a copy elsewhere…</button>
+        <button id="open-other-file" class="button" type="button" aria-haspopup="dialog">Open another file…</button>
+        <button id="save-elsewhere" class="button" type="button" aria-haspopup="dialog">Save a copy elsewhere…</button>
       </div>
     </details>
     <div class="dialog-actions">
@@ -162,10 +166,18 @@
     <p id="connect-save-status" role="status"></p>
     <div class="dialog-actions">
       <button type="button" class="button" data-close>Cancel</button>
-      <button id="connect-and-save" type="button" class="button primary">Connect and save</button>
+      <button id="connect-and-save" type="button" class="button primary" aria-haspopup="dialog">Connect and save…</button>
     </div>
   </dialog>
 
+  <dialog id="months-dialog" aria-labelledby="months-title">
+    <header class="month-gallery-header">
+      <h2 id="months-title">Browse months</h2>
+      <label class="field">Year<input id="browse-year" type="number" min="1900" max="2199" step="1" required></label>
+    </header>
+    <div id="month-gallery" class="month-gallery"></div>
+    <div class="dialog-actions"><button type="button" class="button" data-close>Close</button></div>
+  </dialog>
   <dialog id="new-dialog" aria-labelledby="new-title">
     <form id="new-form">
       <h2 id="new-title">New calendar</h2>
@@ -174,7 +186,10 @@
         <label class="field">Year<input id="new-year" type="number" min="1900" max="2199" required></label>
       </div>
       <label class="field">Name on page<input id="new-name" maxlength="60" placeholder="Optional"></label>
-      <label id="new-theme-field" class="field">Theme<select id="new-theme"></select></label>
+      <div id="new-theme-field">
+        <label class="field">Theme<select id="new-theme" aria-describedby="preset-hint"></select></label>
+        <p id="preset-hint" class="tool-note">The monthly preset includes holiday notes and artwork.</p>
+      </div>
       <label class="check-field"><input id="reuse-layout" type="checkbox"> Reuse the open calendar’s layout, colors, and page items</label>
       <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button class="button primary">Create calendar</button></div>
     </form>
@@ -189,7 +204,14 @@
   </dialog>
   <dialog id="sticker-dialog" aria-labelledby="sticker-title">
     <h2 id="sticker-title">Choose a sticker</h2>
-    <div id="sticker-list" class="sticker-list"></div>
+    <section aria-labelledby="month-stickers-title">
+      <h3 id="month-stickers-title">For this month</h3>
+      <div id="sticker-list" class="sticker-list"></div>
+    </section>
+    <details id="all-stickers" class="advanced-panel">
+      <summary>More stickers</summary>
+      <div id="more-stickers" class="sticker-list"></div>
+    </details>
     <div class="dialog-actions"><button type="button" class="button" data-close>Close</button></div>
   </dialog>
   <dialog id="text-dialog" aria-labelledby="text-title">

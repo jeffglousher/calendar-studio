@@ -65,6 +65,7 @@ globalThis.CalendarView = (() => {
       const button = element("button", "day");
       button.type = "button";
       button.dataset.date = date;
+      button.setAttribute("aria-haspopup", "dialog");
       button.setAttribute("aria-label", `${model.months[calendar.month]} ${day}${note ? `, ${note.text}` : ""}`);
       if (note) button.title = note.text;
       button.append(element("span", "day-number", day));

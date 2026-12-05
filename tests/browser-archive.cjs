@@ -10,7 +10,9 @@ const { setTimeout: pause } = require("node:timers/promises");
 const { promisify } = require("node:util");
 
 require("../src/calendar.js");
+require("../src/calendar-presets.js");
 const model = globalThis.CalendarModel;
+const presets = globalThis.CalendarPresets;
 const root = path.resolve(__dirname, "..");
 const url = pathToFileURL(path.join(root, "index.html")).href;
 const picture = path.join(root, "assets", "pumpkin.png");
@@ -244,6 +246,21 @@ async function main() {
   assert.equal(model.pageFormat(model.readCalendar(legacy)).label, "US Letter · Landscape");
   assert.equal(model.monthThemes.length, 12);
   assert.ok(model.monthThemes.every(theme => model.themeObjects(theme).length > 0));
+  assert.deepEqual(presets.nextMonth(2026, 11), { year: 2027, month: 0 });
+  assert.deepEqual(presets.nextMonth(2199, 11), { year: 2199, month: 11 });
+  assert.equal(presets.create(2024, 2).notes["2024-03-31"].text, "Easter Sunday");
+  assert.equal(presets.create(2026, 3).notes["2026-04-05"].text, "Easter Sunday");
+  assert.equal(presets.create(2026, 4).notes["2026-05-25"].text, "Memorial Day");
+  assert.equal(presets.create(2026, 1).notes["2026-02-17"].text, "Lunar New Year");
+  assert.equal(presets.create(2026, 10).notes["2026-11-26"].text, "Thanksgiving");
+  assert.equal(presets.create(2026, 11).notes["2026-12-04"].text, "Hanukkah begins at sundown");
+  assert.match(presets.create(2027, 11).notes["2027-12-24"].text, /Christmas Eve\nHanukkah/);
+  for (let month = 0; month < 12; month++) {
+    const template = presets.create(2026, month);
+    assert.equal(template.objects.length, 6);
+    assert.ok(template.objects.every(item => existsSync(path.join(root, "assets", `${item.sticker}.png`))));
+    assert.equal(model.readCalendar(model.writeCalendar(template).contents).objects.length, 6);
+  }
   assert.throws(() => model.readCalendar(legacy.replace('"version":1', '"version":99')));
   const savedPreset = { ...original, scheme: "winter", colors: { grid: "#695a80" } };
   const reopenedPreset = model.readCalendar(model.writeCalendar(savedPreset).contents);
@@ -259,6 +276,12 @@ async function main() {
     await withBrowser(directory, "save-profile", async ui => {
       assert.deepEqual(await ui.evaluate("window.loaderAtStartup"), { visible: true, cells: 24, animations: 6, editorInert: true });
       assert.equal(await ui.evaluate("document.querySelector('.paper-title').textContent"), "December 2026");
+      await ui.click("#new-calendar");
+      assert.equal(await ui.evaluate("document.getElementById('new-month').value"), "0");
+      assert.equal(await ui.evaluate("document.getElementById('new-year').value"), "2027");
+      await ui.click("#new-dialog [data-close]");
+      assert.equal(await ui.evaluate("document.getElementById('new-calendar').getAttribute('aria-haspopup')"), "dialog");
+      assert.equal(await ui.evaluate("document.getElementById('items-mode').hasAttribute('aria-haspopup')"), false);
       assert.equal(await ui.evaluate("document.querySelector('.dates').children[2].dataset.date"), "2026-12-01");
       assert.equal(await ui.evaluate(`document.querySelector('[data-date="2026-12-25"] .date-note.accent').textContent`), "Christmas Day");
       const christmasImages = await ui.evaluate(`(async () => {
@@ -530,7 +553,7 @@ async function main() {
 
       await ui.click("#new-calendar");
       await ui.fill("#new-month", "9", true);
-      assert.equal(await ui.evaluate("document.getElementById('new-theme').selectedOptions[0].textContent"), "Suggested · Halloween");
+      assert.equal(await ui.evaluate("document.getElementById('new-theme').selectedOptions[0].textContent"), "Monthly preset · Halloween");
       await ui.click("#new-form .primary");
       assert.equal(await ui.evaluate("document.querySelector('.paper-content').dataset.theme"), "halloween");
       await ui.click("#format-panel summary");
@@ -572,6 +595,28 @@ async function main() {
       await ui.loadFile("#file-input", release.filepath);
       await until("saved format reopened", () => ui.evaluate("document.getElementById('paper-label').textContent === 'A4 · Portrait'"));
       console.log("PASS — October suggestion, seasonal artwork, four single-page PDF formats, and saved format reopening");
+
+      await ui.click("#browse-months");
+      await ui.fill("#browse-year", "2027");
+      await ui.evaluate("document.getElementById('browse-year').dispatchEvent(new Event('input'))");
+      assert.equal(await ui.evaluate("document.querySelectorAll('#month-gallery button').length"), 12);
+      await ui.click('#month-gallery [data-month="8"]');
+      assert.equal(await ui.evaluate("document.querySelector('.paper-title').textContent"), "September 2027");
+      assert.equal(await ui.evaluate("document.querySelector('[data-date=\"2027-09-06\"] .date-note').textContent"), "Labor Day");
+      await ui.fill("#name", "My September", true);
+      await ui.saved();
+      await ui.reload();
+      await ui.click("#browse-months");
+      assert.match(await ui.evaluate("document.querySelector('#month-gallery [data-month=\"8\"]').textContent"), /Continue draft/);
+      await ui.click('#month-gallery [data-month="8"]');
+      assert.equal(await ui.evaluate("document.getElementById('name').value"), "My September");
+      await ui.click("#items-mode");
+      assert.equal(await ui.evaluate("document.querySelectorAll('.add-tools .add-icon').length"), 3);
+      await ui.click("#add-sticker");
+      assert.match(await ui.evaluate("document.getElementById('sticker-list').textContent"), /Labor Day tools/);
+      assert.match(await ui.evaluate("document.getElementById('more-stickers').textContent"), /Hanukkah dreidel/);
+      await ui.click("#sticker-dialog [data-close]");
+      console.log("PASS — year gallery, editable holiday dates, draft reopening, and grouped sticker picker");
     }, { reducedMotion: true });
 
     await withBrowser(directory, "working-folder-profile", async ui => {
