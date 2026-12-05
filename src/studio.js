@@ -100,6 +100,7 @@
   function renderSelection() {
     const items = current().objects;
     const item = selected();
+    byId("add-tools").hidden = Boolean(item);
     byId("item-browser").hidden = Boolean(item);
     byId("object-controls").hidden = !item;
     if (!item) {

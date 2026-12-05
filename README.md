@@ -22,7 +22,7 @@ The portable HTML copy lets you choose a working folder from **Calendar history*
 1. Choose **Browse months…**, enter a year, and pick a month. Each month uses its own title placement, grid layout, and sticker set. Returning to the same month reopens its browser draft.
 2. **New calendar…** suggests the month following the one on screen, including January after December. Use the suggested monthly preset, choose **Plain** for an empty grid, pick another theme, or reuse your current layout. **Calendar settings** holds the date, theme, colors, and page format.
 3. Select a date to open its note editor. Clear the text and save to remove it. Use **Highlight this note** for special days. Select a date again to read the full note.
-4. Open **Page items** to add a photo, sticker, or text. An ellipsis marks buttons that open a dialog or file picker. The sticker picker starts with art for the displayed month. Select artwork to adjust it, and use **All items** to return to the list. Drag artwork on the page or move it with the arrow keys while it has focus.
+4. Use **Add items** in the sidebar to add a photo, sticker, or text. An ellipsis marks buttons that open a dialog or file picker. The sticker picker starts with art for the displayed month. Select artwork on the page or in **Page items** to adjust it, and use **Back to items** to return to the list. Drag artwork on the page or move it with the arrow keys while it has focus.
 5. Open **Calendar settings → Page format** to pick US Letter or A4, then portrait or landscape. **Print / PDF** uses the chosen format. Select **Save as PDF** in the print dialog for a file. If the browser adds its own headers and footers, turn them off in the print dialog.
 
 ## Holidays in the monthly presets
@@ -31,9 +31,9 @@ Each monthly preset includes holidays from both the United States and Canada. A 
 
 The presets apply current recurring federal dates to the selected year and use calendar dates for fixed-date holidays. Selected family occasions are included as editable notes. Easter and Canadian Good Friday use the Western Gregorian date. Lunar New Year uses the Chinese calendar and Hanukkah is marked on its first evening. [U.S. Office of Personnel Management](https://www.opm.gov/frequently-asked-questions/pay-and-leave-faq/pay-administration/what-are-federal-holidays) · [Government of Canada general holidays](https://www.canada.ca/en/services/jobs/workplace/federal-labour-standards/vacations-holidays.html) · [Canadian commemorative dates](https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/discover-canada/read-online/canadian-symbols.html) · [U.S. Naval Observatory](https://aa.usno.navy.mil/faq/easter) · [Hong Kong Observatory](https://www.hko.gov.hk/en/gts/time/calendar/pdf/files/2026e.pdf) · [Hebcal](https://www.hebcal.com/holidays/chanukah-2026)
 
-**Page items → Sticker… → U.S. and Canadian stickers** has regional artwork for any calendar. Month-specific artwork also appears under **For this month**.
+**Sticker… → U.S. and Canadian stickers** has regional artwork for any calendar. Month-specific artwork appears under **For this month**.
 
-Choose **Christmas Construction** as a theme to place all eight construction stickers. Add them individually through **Page items → Sticker… → Christmas Construction stickers**.
+Choose **Christmas Construction** as a theme to place all eight construction stickers. Add them individually through **Sticker… → Christmas Construction stickers**.
 
 ## Keep old releases
 

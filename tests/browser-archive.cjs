@@ -318,6 +318,11 @@ async function main() {
       assert.equal(christmasImages, model.christmasCalendar().objects.length);
       assert.equal(await ui.evaluate(gridColor), "#849d85");
       const visible = selector => ui.evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)})?.checkVisibility())`);
+      assert.deepEqual(await ui.evaluate("[...document.querySelectorAll('.top-actions [role=group]')].map(group => [...group.querySelectorAll('button')].map(button => button.id))"),
+        [["browse-months", "new-calendar", "open-file"], ["save-file", "print"]]);
+      assert.deepEqual(await ui.evaluate("[...document.querySelectorAll('.top-actions .primary')].map(button => button.id)"), ["print"]);
+      assert.equal(await ui.evaluate("document.querySelectorAll('#add-tools .add-icon').length"), 3);
+      assert.equal(await visible("#add-photo"), true);
       assert.equal(await visible("#week-start"), true);
       assert.equal(await visible("#scheme"), false);
       await ui.click("#appearance-panel summary");
@@ -342,6 +347,9 @@ async function main() {
       assert.equal(await ui.evaluate(gridColor), "#82a7be");
       await ui.fill("#name", "Rosie", true);
       await ui.send("Emulation.setEmulatedMedia", { media: "print" });
+      assert.equal(await visible("#add-photo"), false);
+      assert.equal(await visible("#save-file"), false);
+      assert.equal(await visible(".workspace-status"), false);
       const heading = await ui.evaluate(`(() => {
         const name = document.querySelector('.page-name');
         const month = document.querySelector('.paper-title');
@@ -364,7 +372,11 @@ async function main() {
       assert.ok(longHeading.textHeight <= longHeading.boxHeight + 1 && longHeading.dateBottom < longHeading.gridTop, JSON.stringify(longHeading));
       await ui.send("Emulation.setEmulatedMedia", { media: "screen" });
       const sticker = await ui.evaluate("document.querySelector('#calendar-objects .page-object').dataset.id");
+      await ui.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 850, deviceScaleFactor: 1, mobile: false });
+      assert.ok(await ui.evaluate("document.documentElement.scrollWidth <= innerWidth"));
+      assert.equal(await ui.evaluate("document.getElementById('add-photo').offsetTop"), await ui.evaluate("document.getElementById('add-text').offsetTop"));
       await ui.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 850, deviceScaleFactor: 1, mobile: false });
+      assert.ok(await ui.evaluate("document.documentElement.scrollWidth <= innerWidth"));
       const pageTop = "document.getElementById('paper').getBoundingClientRect().top + window.scrollY";
       const paperTop = await ui.evaluate(pageTop);
       await ui.click(`[data-id="${sticker}"]`);
@@ -379,6 +391,7 @@ async function main() {
       await ui.click("#deselect");
       assert.equal(await visible("#layers button"), true);
       assert.equal(await visible("#size"), false);
+      assert.equal(await visible("#add-photo"), true);
       assert.equal(await ui.evaluate("document.activeElement.dataset.layerId"), sticker);
       await ui.click(`#layers [data-layer-id="${sticker}"]`);
       assert.equal(await visible("#size"), true);
@@ -392,12 +405,11 @@ async function main() {
       assert.equal(await visible("#add-photo"), true);
       assert.equal(await visible("#month"), false);
       await ui.click("#settings-mode");
-      console.log("PASS — stable narrow preview, a single item inspector, and explicit return to calendar settings");
+      console.log("PASS — grouped toolbar, stable narrow preview, visible add tools in settings, and a focused item inspector");
       await ui.click("#appearance-panel summary");
       await ui.click('#appearance-panel [data-theme="plain"]');
       assert.ok(await ui.evaluate(`document.querySelector('#calendar-objects [data-id="${sticker}"]')`));
       await ui.click("#undo");
-      await ui.click("#items-mode");
       for (const text of ["First label", "Second label"]) {
         await ui.click("#add-text");
         await ui.fill("#text-value", text);
@@ -636,13 +648,14 @@ async function main() {
       assert.match(await ui.evaluate("document.querySelector('#month-gallery [data-month=\"8\"]').textContent"), /Continue draft/);
       await ui.click('#month-gallery [data-month="8"]');
       assert.equal(await ui.evaluate("document.getElementById('name').value"), "My September");
-      await ui.click("#items-mode");
-      assert.equal(await ui.evaluate("document.querySelectorAll('.add-tools .add-icon').length"), 3);
+      await ui.evaluate("document.getElementById('add-sticker').focus()");
       await ui.click("#add-sticker");
       assert.match(await ui.evaluate("document.getElementById('sticker-list').textContent"), /Labor Day tools/);
       assert.match(await ui.evaluate("document.getElementById('regional-sticker-list').textContent"), /Canada Day maple leaf/);
       assert.match(await ui.evaluate("document.getElementById('more-stickers').textContent"), /Hanukkah dreidel/);
       await ui.click("#sticker-dialog [data-close]");
+      assert.equal(await ui.evaluate("document.activeElement.id"), "add-sticker");
+      assert.equal(await ui.evaluate("document.getElementById('settings-mode').getAttribute('aria-pressed')"), "true");
       console.log("PASS — year gallery, editable holiday dates, draft reopening, and grouped sticker picker");
 
       const july4 = "document.querySelector('[data-date=\"2027-07-04\"] .date-note')?.textContent";
@@ -667,11 +680,12 @@ async function main() {
       await ui.click("#browse-months");
       await ui.click(july);
       assert.equal(await ui.evaluate("document.getElementById('name').value"), "Our July");
-      await ui.click("#items-mode");
       await ui.click("#add-sticker");
       await ui.click("#construction-stickers summary");
       assert.equal(await ui.evaluate("document.querySelectorAll('#construction-sticker-list button').length"), 8);
       await ui.click('#construction-sticker-list button:has(img[src$="construction-crane.png"])');
+      assert.equal(await ui.evaluate("document.activeElement.id"), "selected-item");
+      assert.equal(await ui.evaluate("document.getElementById('items-mode').getAttribute('aria-pressed')"), "true");
       assert.equal(await ui.evaluate('document.querySelector(\'.paper .page-object.selected img[src$="construction-crane.png"]\').decode().then(() => true)'), true);
       await ui.click("#new-calendar");
       assert.equal(await ui.evaluate("document.getElementById('new-month').value"), "7");
