@@ -15,6 +15,7 @@ const root = path.resolve(__dirname, "..");
 const url = pathToFileURL(path.join(root, "index.html")).href;
 const picture = path.join(root, "assets", "pumpkin.png");
 const runFile = promisify(execFile);
+const managedOrigin = "https://calendar-studio.test";
 const browserPath = [
   process.env.CALENDAR_BROWSER_PATH,
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -72,7 +73,28 @@ async function connect(endpoint) {
   return { socket, send, evaluate, on };
 }
 
-async function withBrowser(directory, phase, check, fragment = "") {
+// Chromium blocks origin-private file handles on file://. Fulfill a secure test
+// origin from these same local files so the test can use real browser handles.
+async function interceptLocalAssets({ send, on }) {
+  const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
+  on("Fetch.requestPaused", async ({ requestId, request }) => {
+    const target = new URL(request.url);
+    const file = path.resolve(root, `.${decodeURIComponent(target.pathname)}`);
+    const contentType = types[path.extname(file)];
+    if (target.origin !== managedOrigin || !file.startsWith(root + path.sep)) {
+      await send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
+      return;
+    }
+    const bytes = contentType && await fs.readFile(file).catch(() => undefined);
+    await send("Fetch.fulfillRequest", bytes ? {
+      requestId, responseCode: 200, body: bytes.toString("base64"),
+      responseHeaders: [{ name: "Content-Type", value: contentType }],
+    } : { requestId, responseCode: 404 });
+  });
+  await send("Fetch.enable", { patterns: [{ urlPattern: "http*://*" }] });
+}
+
+async function withBrowser(directory, phase, check, { fragment = "", managedFiles = false, reducedMotion = false, blockedFolder = false } = {}) {
   const profile = path.join(directory, phase);
   const browser = spawn(browserPath, [
     "--headless=new", "--disable-gpu", "--disable-background-networking", "--no-first-run",
@@ -91,19 +113,38 @@ async function withBrowser(directory, phase, check, fragment = "") {
     const networkRequests = [];
     const errors = [];
     on("Network.requestWillBeSent", ({ request }) => {
-      if (/^https?:/i.test(request.url)) networkRequests.push(request.url);
+      if (/^https?:/i.test(request.url) && !(managedFiles && request.url.startsWith(`${managedOrigin}/`))) networkRequests.push(request.url);
     });
     on("Runtime.exceptionThrown", ({ exceptionDetails }) => errors.push(exceptionDetails.exception?.description || exceptionDetails.text));
     await send("Network.enable");
-    await send("Network.setBlockedURLs", { urls: ["http://*", "https://*"] });
+    if (managedFiles) await interceptLocalAssets(connection);
+    else await send("Network.setBlockedURLs", { urls: ["http://*", "https://*"] });
     await send("Runtime.enable");
     await send("Page.enable");
     await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1080, deviceScaleFactor: 1, mobile: false });
+    if (reducedMotion) {
+      await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    }
+    const pickerSetup = blockedFolder ? `window.showDirectoryPicker = async () => { throw new DOMException('Test permission block', 'SecurityError'); };` : "window.showDirectoryPicker = undefined;";
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: `
+      ${managedFiles ? "" : pickerSetup}
+      document.addEventListener('DOMContentLoaded', () => {
+        const loading = document.getElementById('loading-screen');
+        window.loaderAtStartup = {
+          visible: !loading.hidden,
+          cells: loading.querySelectorAll('.loading-piece i').length,
+          animations: loading.getAnimations({ subtree: true }).length,
+          editorInert: document.getElementById('workspace').inert,
+        };
+      }, { once: true });
+    ` });
     await send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: directory });
-    await send("Page.navigate", { url: url + fragment });
+    await send("Page.navigate", { url: (managedFiles ? `${managedOrigin}/index.html` : url) + fragment });
     const saved = () => until("browser autosave", () => evaluate(`document.querySelector('#save-status')?.textContent === 'Saved on this device'`));
+    const ready = () => until("editor ready", () => evaluate("document.getElementById('loading-screen')?.hidden && !document.getElementById('workspace').inert"));
     await saved();
-    assert.equal(await evaluate("location.protocol"), "file:");
+    await ready();
+    assert.equal(await evaluate("location.protocol"), managedFiles ? "https:" : "file:");
     assert.equal(await evaluate("htmx.version"), "2.0.11");
     assert.equal(await evaluate("htmx.config.allowEval"), false);
 
@@ -124,6 +165,7 @@ async function withBrowser(directory, phase, check, fragment = "") {
       await send("Page.reload");
       await Promise.race([loaded, pause(10000, undefined, { ref: false }).then(() => { throw new Error("Browser reload timed out"); })]);
       await saved();
+      await ready();
     };
     await check({ send, evaluate, click, fill, loadFile, saved, reload });
     assert.deepEqual(networkRequests, []);
@@ -205,6 +247,7 @@ async function main() {
   let second;
   try {
     await withBrowser(directory, "save-profile", async ui => {
+      assert.deepEqual(await ui.evaluate("window.loaderAtStartup"), { visible: true, cells: 24, animations: 6, editorInert: true });
       assert.equal(await ui.evaluate("document.querySelector('.paper-title').textContent"), "December 2026");
       assert.equal(await ui.evaluate("document.querySelector('.dates').children[2].dataset.date"), "2026-12-01");
       assert.equal(await ui.evaluate(`document.querySelector('[data-date="2026-12-25"] .date-note.accent').textContent`), "Christmas Day");
@@ -257,12 +300,20 @@ async function main() {
       const start = await ui.evaluate(`(async () => {
         const image = ${photo};
         await image.decode();
-        const box = image.parentElement.getBoundingClientRect();
-        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        const item = image.parentElement;
+        item.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        await new Promise(requestAnimationFrame);
+        const box = item.getBoundingClientRect();
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        if (document.elementFromPoint(x, y)?.closest('.page-object') !== item) throw new Error('Photo drag origin is outside the visible page');
+        return { x, y };
       })()`);
+      await ui.send("Input.dispatchMouseEvent", { type: "mouseMoved", buttons: 0, ...start });
       await ui.send("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", buttons: 1, clickCount: 1, ...start });
       const end = { x: start.x + 62, y: start.y - 96 };
       await ui.send("Input.dispatchMouseEvent", { type: "mouseMoved", buttons: 1, ...end });
+      await until("photo motion", () => ui.evaluate(`parseFloat(${photo}.parentElement.style.top) < 80`));
       await ui.send("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", buttons: 0, clickCount: 1, ...end });
       const top = await ui.evaluate(`${photo}.parentElement.style.top`);
       assert.ok(parseFloat(top) < 80, `photo moved to ${top}`);
@@ -272,6 +323,7 @@ async function main() {
       first = await saveRelease(ui, directory);
       assert.equal(first.calendar.notes[date].text, "Draft release\nBring pie");
       assert.equal(model.colorsFor(first.calendar).grid, "#695a80");
+      assert.ok(await ui.evaluate("document.getElementById('folder-status').textContent.includes('Folder access is unavailable')"));
 
       await ui.evaluate(`window.photoNodeBeforeEdit = ${photo}; true`);
       await updateNote("Final release\nBring <b>cider</b>");
@@ -288,11 +340,13 @@ async function main() {
       await ui.reload();
       assert.equal(await ui.evaluate(note), "Final release\nBring <b>cider</b>");
       console.log("PASS — offline HTMX swaps, date focus, literal note markup, unchanged photo nodes, new layering, and autosave after reload");
-    }, `#calendar=${model.christmasId}`);
+    }, { fragment: `#calendar=${model.christmasId}`, blockedFolder: true });
 
     const restored = await recoverFromGit(directory, [second, first]);
     console.log("PASS — Git stored both calendar downloads and the original picture byte for byte");
     await withBrowser(directory, "restore-profile", async ui => {
+      assert.equal(await ui.evaluate("window.loaderAtStartup.animations"), 0);
+      assert.equal(await ui.evaluate("document.getElementById('choose-folder').hidden"), true);
       assert.equal(await ui.evaluate(note), undefined);
       for (const [index, release] of restored.entries()) {
         const expectedPhoto = release.calendar.objects.find(item => item.type === "photo");
@@ -375,7 +429,57 @@ async function main() {
       })()`);
       assert.deepEqual(afterRetry, [true, true, "Edit preserved after a failed save"]);
       console.log("PASS — switching calendars retries an interrupted autosave before reporting success");
-    });
+    }, { reducedMotion: true });
+
+    await withBrowser(directory, "working-folder-profile", async ui => {
+      assert.equal(await ui.evaluate("typeof window.showDirectoryPicker"), "function");
+      // Substitute only the OS pickers. The file handles, writes, and IndexedDB are real browser storage.
+      await ui.evaluate(`(async () => {
+        const root = await navigator.storage.getDirectory();
+        window.studioFolder = await root.getDirectoryHandle('Studio application', { create: true });
+        const index = await studioFolder.getFileHandle('index.html', { create: true });
+        const writer = await index.createWritable();
+        await writer.write('<meta name="calendar-studio-app" content="1">');
+        await writer.close();
+        window.showDirectoryPicker = async () => studioFolder;
+      })()`);
+      await ui.click("#choose-folder");
+      await until("Studio folder rejected", () => ui.evaluate("document.getElementById('folder-status').textContent.includes('contains the Studio app')"));
+      assert.deepEqual(await ui.evaluate(`(async () => {
+        const names = [];
+        for await (const name of studioFolder.keys()) names.push(name);
+        return names;
+      })()`), ["index.html"]);
+
+      await ui.evaluate(`window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Documents test', { create: true })`);
+      await ui.click("#save-file");
+      await until("first working-folder save", () => ui.evaluate("document.getElementById('folder-status').textContent.startsWith('Saved a calendar copy')"));
+      await ui.reload();
+      assert.equal(await ui.evaluate("document.getElementById('folder-status').textContent"), "Calendar files · Documents test / Calendar Files");
+      await ui.click("#save-file");
+      await until("second working-folder save", () => ui.evaluate("document.getElementById('folder-status').textContent.startsWith('Saved a calendar copy')"));
+      const written = await ui.evaluate(`(async () => {
+        const { folder } = await CalendarLibrary.open();
+        const { directory } = folder;
+        const files = [];
+        for await (const [name, entry] of directory.entries()) {
+          if (entry.kind === 'file') files.push([name, await (await entry.getFile()).text()]);
+        }
+        await directory.getDirectoryHandle('Photos');
+        window.showOpenFilePicker = async ({ startIn }) => {
+          if (!(await startIn.isSameEntry(directory))) throw new Error('Opened in the wrong directory');
+          return [await directory.getFileHandle(files[0][0])];
+        };
+        return files;
+      })()`);
+      assert.equal(written.length, 2);
+      assert.notEqual(written[0][0], written[1][0]);
+      assert.equal(model.readCalendar(written[0][1]).notes["2026-11-26"].text, "Thanksgiving");
+      await ui.click("#open-file");
+      await until("editable copy opened", () => ui.evaluate(`document.getElementById('documents').options.length === ${starters.length + 1}`));
+      assert.equal(await ui.evaluate("document.getElementById('folder-status').dataset.error"), "false");
+      console.log("PASS — Studio-folder rejection, remembered separate working folder, two versioned writes, and open-as-copy");
+    }, { managedFiles: true });
   } finally {
     const owned = await fs.realpath(directory);
     if (owned !== directory || path.dirname(owned) !== tempRoot || !path.basename(owned).startsWith("calendar-archive-test-")) {

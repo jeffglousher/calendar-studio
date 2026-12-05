@@ -208,6 +208,11 @@
     const requested = calendars.find(calendar => calendar.id === requestedId);
     activate(requested || current() || calendars[0], additions);
     if (requested) window.history.replaceState(null, "", location.href.split("#")[0]);
+    CalendarFiles.connect({ library, current, addCalendar });
+    const loadingScreen = byId("loading-screen");
+    const animations = loadingScreen.getAnimations?.({ subtree: true }) || [];
+    await Promise.allSettled(animations.map(animation => animation.finished));
+    loadingScreen.hidden = true;
     document.querySelector(".topbar").inert = false;
     byId("workspace").inert = false;
   }
@@ -448,29 +453,6 @@
     travel(key === "y" || event.shiftKey ? "redo" : "undo");
   });
 
-  byId("open-file").addEventListener("click", () => byId("file-input").click());
-  byId("file-input").addEventListener("change", async event => {
-    const file = event.target.files[0];
-    event.target.value = "";
-    if (!file) return;
-    try {
-      addCalendar(model.readCalendar(await file.text()));
-    } catch (error) {
-      status(error instanceof SyntaxError ? "That file could not be read as a Calendar Studio file." : error.message, true);
-    }
-  });
-  byId("save-file").addEventListener("click", () => {
-    const calendar = current();
-    if (!calendar) return;
-    const release = model.writeCalendar(calendar);
-    const blob = new Blob([release.contents], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = element("a");
-    link.href = url;
-    link.download = release.filename;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-  });
   byId("print").addEventListener("click", async () => {
     if (!current()) return;
     await Promise.allSettled([...paper.querySelectorAll("img")].map(image => image.decode()));

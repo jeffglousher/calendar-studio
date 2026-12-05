@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f3eb">
+  <meta name="calendar-studio-app" content="1">
   <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
   <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"historyEnabled":false,"historyCacheSize":0,"includeIndicatorStyles":false}'>
   <title>Calendar Studio</title>
@@ -11,13 +12,31 @@
   <script defer src="vendor/htmx/htmx.min.js"></script>
   <script defer src="src/calendar.js"></script>
   <script defer src="src/calendar-library.js"></script>
+  <script defer src="src/calendar-files.js"></script>
   <script defer src="src/calendar-view.js"></script>
   <script defer src="src/studio.js"></script>
 </head>
 <body>
+  <div id="loading-screen" class="loading-screen" role="status">
+    <div class="loading-card">
+      <div class="loading-calendar" aria-hidden="true">
+        <span class="loading-calendar-header"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <div class="loading-board">
+          <div class="loading-piece"><i style="grid-area:1/1"></i><i style="grid-area:1/2"></i><i style="grid-area:2/1"></i><i style="grid-area:3/1"></i></div>
+          <div class="loading-piece"><i style="grid-area:1/3"></i><i style="grid-area:1/4"></i><i style="grid-area:2/2"></i><i style="grid-area:2/3"></i></div>
+          <div class="loading-piece"><i style="grid-area:1/5"></i><i style="grid-area:1/6"></i><i style="grid-area:2/5"></i><i style="grid-area:2/6"></i></div>
+          <div class="loading-piece"><i style="grid-area:2/4"></i><i style="grid-area:3/3"></i><i style="grid-area:3/4"></i><i style="grid-area:3/5"></i></div>
+          <div class="loading-piece"><i style="grid-area:3/2"></i><i style="grid-area:4/1"></i><i style="grid-area:4/2"></i><i style="grid-area:4/3"></i></div>
+          <div class="loading-piece"><i style="grid-area:3/6"></i><i style="grid-area:4/4"></i><i style="grid-area:4/5"></i><i style="grid-area:4/6"></i></div>
+        </div>
+      </div>
+      <p>Building your calendar</p>
+    </div>
+  </div>
   <header class="topbar" inert>
     <a class="brand" href="#workspace"><span class="brand-mark" aria-hidden="true"></span> Calendar Studio</a>
     <div class="top-actions">
+      <button id="choose-folder" class="button">Calendar folder</button>
       <button id="open-file" class="button">Open file</button>
       <button id="save-file" class="button">Save file</button>
       <button id="print" class="button primary">Print / PDF</button>
@@ -25,7 +44,7 @@
   </header>
   <main id="workspace" class="workspace" inert>
     <header class="workspace-heading">
-      <div><h1>Your calendars</h1><p id="save-status" role="status">Opening your calendars…</p></div>
+      <div><h1>Your calendars</h1><p id="save-status" role="status">Opening your calendars…</p><p id="folder-status" role="status"></p></div>
       <button id="new-calendar" class="button primary">＋ New calendar</button>
     </header>
     <div class="editor">

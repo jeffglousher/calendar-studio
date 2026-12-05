@@ -2,6 +2,16 @@
 
 Download the ZIP from the GitHub release, extract it, and open [index.html](index.html) in Chrome or Edge. The editor runs from local files in the browser and works offline. It needs no app server, installation, or account. Keep the extracted folder together when moving it to another computer.
 
+## Keep the app and your calendars separate
+
+Click **Calendar folder** and choose a location outside the extracted Studio folder, such as Documents. Studio creates a **Calendar Files** folder there with a **Photos** folder for original pictures. You can also select an existing **Calendar Files** folder. Studio remembers the choice in your browser profile.
+
+- **Save file** creates a new timestamped `.calendar` copy in **Calendar Files**. On the first save, Studio asks where to create that folder.
+- **Open file** starts in **Calendar Files** and opens a separate editable copy. To use an older saved calendar, browse to its file and open it here.
+- **Photo** opens a regular file picker. Keep original pictures in **Calendar Files / Photos** so you can find them again. Each saved calendar also contains copies of the pictures used on its page.
+
+If your browser does not support folder selection, **Save file** uses its normal download location. Move those downloads to your separate calendar folder before organizing them in Git.
+
 ## Make a calendar
 
 1. Pick December 2026 or one of the November 2026 examples under **Open calendar**. The **Theme** controls the arrangement and decorations. Under **Color scheme**, pick a palette. Use **Page colors** to adjust the text, year, grid lines, weekday row, or highlighted notes individually.
@@ -16,24 +26,20 @@ Use **Save file** any time you want to keep a draft or a final release. Each dow
 
 Autosave keeps the current library in this browser profile. If two tabs edit the same calendar at once, the browser saves the stale tab’s changes as a recovered copy. Reload to see both versions in **Open calendar**.
 
-To keep a release in Git, put the downloaded `.calendar` file in `releases/` and commit it. Keep original photos you want to version in [`assets/photos/`](assets/photos/README.md). Git records the files you choose to commit. The calendar release stores its notes and embedded photos. Use a private repository for calendars or originals you want to keep private.
+To keep working files in Git, use a separate repository in **Calendar Files**. Commit the `.calendar` releases and originals you want to keep. The public Studio repository contains the app, its artwork, and examples. Use a private repository for calendars or originals you want to keep private.
 
-You can try **Open file** with the [archived December Christmas draft](releases/December-2026-Christmas_2026-12-05_16-10-32-548Z.calendar) or the [November Woodland starter](releases/November-2026-Woodland_2026-12-05_15-50-20-072Z.calendar).
-
-```sh
-git add -- releases/ assets/photos/
-git commit -m "Save calendar release and photos"
-```
+You can try **Open file** with the [December Christmas example](examples/December-2026-Christmas_2026-12-05_16-10-32-548Z.calendar) or the [November Woodland example](examples/November-2026-Woodland_2026-12-05_15-50-20-072Z.calendar).
 
 ## Verify locally
 
-Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome or Edge installed. The test uses temporary browser profiles and blocks web requests. It exercises HTMX updates, pointer dragging, concurrent saves, two releases recovered from Git, browser reload, and one-page Letter PDF rendering. Set `CALENDAR_BROWSER_PATH` if your browser is installed in a different location.
+Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome or Edge installed. The test uses temporary browser profiles and blocks web requests. It exercises the loader, separate folder saves, HTMX updates, pointer dragging, concurrent saves, two releases recovered from Git, browser reload, and one-page Letter PDF rendering. Set `CALENDAR_BROWSER_PATH` if your browser is installed in a different location.
 
 ## Project files
 
 - `src/calendar.js` holds date calculations, layouts, and the versioned calendar file format.
 - `src/calendar-view.js` renders the calendar and uses [HTMX’s swap API](https://htmx.org/api/#swap) to update date and title markup generated in the browser. Photos and stickers use separate DOM controls.
 - `src/calendar-library.js` handles IndexedDB storage and concurrent saves. `src/studio.js` connects the editor controls to the model, view, and library.
+- `src/calendar-files.js` handles file selection, working folders, and editable file copies.
 - `styles.css` defines both the editor and the print layout.
 - `vendor/htmx/` contains [HTMX 2.0.11](https://github.com/bigskysoftware/htmx/releases/tag/v2.0.11) and its [0BSD license](vendor/htmx/LICENSE). The editor loads this local copy and uses no HTMX requests.
 - `assets/` contains original fall and Christmas sticker PNGs. The built-in image generator made transparent watercolor and colored-pencil sticker sheets, which were split into individual files for the editor. Christmas illustrations are in `assets/christmas-*.png`.

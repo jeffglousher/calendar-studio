@@ -10,11 +10,20 @@ globalThis.CalendarLibrary = (() => {
     });
   }
 
-  function load(database) {
+  function load(database, key) {
     return new Promise((resolve, reject) => {
-      const request = database.transaction("library").objectStore("library").get("calendars");
+      const request = database.transaction("library").objectStore("library").get(key);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
+    });
+  }
+
+  function storeFolder(database, folder) {
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction("library", "readwrite");
+      transaction.objectStore("library").put(folder, "folder");
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error || new Error("Folder preference was not saved."));
     });
   }
 
@@ -59,7 +68,7 @@ globalThis.CalendarLibrary = (() => {
   async function open() {
     const database = await openDatabase();
     database.onversionchange = () => database.close();
-    const initial = await load(database);
+    const [initial, folder] = await Promise.all([load(database, "calendars"), load(database, "folder")]);
     const revisions = new Map(Object.entries(initial?.revisions || {}));
     const copies = new Map();
     const pending = new Map();
@@ -67,6 +76,8 @@ globalThis.CalendarLibrary = (() => {
 
     return {
       initial,
+      folder,
+      setFolder: value => storeFolder(database, value),
       save(activeId, changed = [], { addOnly = false } = {}) {
         const changes = structuredClone(changed);
         const next = previous.then(async () => {
