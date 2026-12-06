@@ -1,71 +1,48 @@
 # Calendar Studio
 
-Download the ZIP from the GitHub release, extract it, and open [index.html](index.html) in Chrome or Edge. The editor runs from local files in the browser and works offline. It needs no app server, installation, or account. Keep the extracted folder together when moving it to another computer.
+Make a printable monthly calendar with your own notes, photos, and decorations. Pick one of twelve monthly designs or start with a plain grid. The calendar stays editable, and the finished page fits on one sheet.
 
-## Windows shortcuts
+Calendar Studio runs from local HTML files in Chrome or Edge. Once you have the files, editing works offline. There is no server, sign-in, or build step.
 
-Run [Install-CalendarStudio.ps1](Install-CalendarStudio.ps1) from the extracted project to install or update the app for your Windows account. The installer puts the app in `%LOCALAPPDATA%\Programs\Calendar Studio` and adds **Calendar Studio** to the Start menu and desktop. Both shortcuts open the local editor in a Chrome or Edge app window. To pin it, right-click **Calendar Studio** in Start and choose **Pin to Start**.
+## Open the app
 
-## Keep the app and your calendars separate
+- **Already installed on Windows?** Open **Calendar Studio** from Start or your desktop.
+- **Try it without installing.** Clone the repository or use GitHub’s **Code → Download ZIP** for the branch you want. Extract the entire ZIP, then open [index.html](index.html) in Chrome or Edge. Keep the extracted files together. Published builds are on [GitHub Releases](https://github.com/jeffglousher/calendar-studio/releases). The steps below describe the controls in this checkout.
+- **Install or update the Windows shortcuts.** In PowerShell, go to the extracted project folder and run the [installer](Install-CalendarStudio.ps1). Use the same command for an update.
 
-The Windows installer sets the work folder to `Documents\Calendar Files` under your Windows user folder. It puts the sample calendars and a **Photos** folder there. **Library** lists working drafts and saved copies in one place. Use **Connect Calendar Files** once to let Chrome or Edge access the displayed folder. The browser remembers the connection.
+  ```powershell
+  .\Install-CalendarStudio.ps1
+  ```
 
-- **Save copy** creates a new timestamped `.calendar` file in **Calendar Files**. Use **Download copy** in Library to export through your browser.
-- Click a saved copy in **Library** to open it as an editable draft. Use **Import file** for older files stored elsewhere.
-- **Photo** opens a regular file picker. Keep original pictures in **Calendar Files / Photos** so you can find them again. Each saved calendar also contains copies of the pictures used on its page.
+  The installer puts the app in `%LOCALAPPDATA%\Programs\Calendar Studio` and creates Start menu and desktop shortcuts. To pin it, search for **Calendar Studio** in Start and choose **Pin to Start**.
 
-The portable HTML copy lets you connect a separate working folder from Library. If your browser does not support folder access, **Save copy** uses its normal download location.
+## Make and print a calendar
 
-## Make a calendar
+1. **Pick a month.** Open **Browse months…**, enter the year, and select a month to start with its own layout and stickers. When you return to the same month and year in that browser profile, **Continue draft** reopens your work. Use **New calendar…** to start a separate draft, select another theme, or reuse the open calendar’s layout, colors, and page items. It suggests the month after the one you’re editing.
+2. **Adjust the page.** In **Calendar settings**, set the month, year, **Name on page**, and the first day of the week. Open **Theme**, **Colors**, or **Page format** for those options. Changing the theme replaces its preset decorations. Use **Colors → Color scheme → Custom** to edit individual colors.
+3. **Write on a day.** Select a date, enter a note, and choose **Save note**. **Highlight this note** emphasizes a special day. To remove a note, clear its text and save it.
+4. **Add or arrange decorations.** Use **Add items** in the sidebar for **Photo…**, **Sticker…**, or **Text…**. Drag an item to move it, or use arrow keys while it has focus. Select an item on the page or in **Page items** to resize, rotate, reorder, or remove it. Choose **Back to items** to return to the list, or **Calendar settings** to return to the calendar controls. **Undo** and **Redo** are above the preview.
+5. **Save and print.** Use **Save version** to keep an editable `.calendar` file. In **Calendar settings → Page format**, choose US Letter or A4 and landscape or portrait. Select **Print / PDF…**, then choose your printer or **Save as PDF**. Turn off browser headers and footers if they appear in the print preview.
 
-1. Pick December 2026 or one of the November 2026 examples in **Library**. Enter **Name on page** to print a large name above the month and year. Pick a **Theme** for the arrangement and decorations. Open **More page options** for the week start, palette and individual page colors.
-2. Click a date to type a note. Clear the text and save to remove it. Use **Highlight this note** for special days. Each date box shows up to two or three lines, depending on the number of weeks. You can reopen a date to see its full note.
-3. Use **Photo**, **Sticker**, or **Text** to add something. Click an item on the page to resize, rotate, or remove it. Drag it or use the arrow keys to move it. Expand **Layers** to select overlapping items or change their stacking order. Photos are reduced to a maximum of 1,200 pixels on the long edge for portable saves.
-4. Use **New calendar** to start another month. Select **Reuse the open calendar’s layout, colors, and page items** to carry the arrangement, palette, photos, text, and week start forward with empty date boxes. Select a different theme on an open calendar to swap the preset decorations while keeping its notes and items you added or edited.
-5. Use **Print / PDF** to print one landscape US Letter sheet or select **Save as PDF** in the print dialog. If the browser adds its own headers and footers, turn them off in the print dialog.
+The monthly presets include U.S. and Canadian holidays on the same calendar. Federal holidays carry **US**, **CA**, or **US·CA** in the date cell and its details. The sticker picker starts with art for the month, with more under **U.S. and Canadian stickers**, **Christmas Construction stickers**, and **More stickers**. Choose the **Christmas Construction** theme to start with all eight construction stickers on the page. They appear under **For this month** in the picker when that theme is active.
 
-## Keep old releases
+## Find drafts and saved calendars
 
-Use **Save copy** any time you want to keep a draft or a final version. Each `.calendar` file keeps that calendar’s notes, layout, colors, and photos. The filename uses UTC. The Library shows the saved time in your local time zone.
+- **Drafts in this browser.** Changes autosave in the current browser profile. Find drafts in **Calendar history…**. If two tabs edit the same calendar, the browser can keep the conflicting edit as a recovered draft.
+- **Saved versions in your local folder.** **Save version** writes a new timestamped `.calendar` file with the page layout, notes, colors, and embedded photos. Select a version in **Calendar history…** to open it as an editable draft and keep the original on disk.
+- **Connect the folder.** The Windows install uses `Documents\Calendar Files` under your Windows user folder. On first save, use **Connect and save…** and grant access to that folder. The portable app lets you use **Calendar history… → Choose calendar folder…**. Paste the path from under the toolbar into File Explorer to see the files. If folder access is unavailable, saved files go through the browser’s download flow.
+- **Open or save a file elsewhere.** In **Calendar history… → Other file options**, choose **Open another file…** or **Save a copy elsewhere…**. For a practice edit, try the [November Woodland example](examples/November-2026-Woodland_2026-12-05_15-50-20-072Z.calendar) or [December Christmas example](examples/December-2026-Christmas_2026-12-05_16-10-32-548Z.calendar).
 
-Autosave keeps the current library in this browser profile. If two tabs edit the same calendar at once, the browser saves the stale tab’s changes as a recovered copy. Reload to see both versions in **Open calendar**.
+You can keep the original pictures in `Calendar Files\Photos`. To version your work with Git, use a separate Git repository for `Calendar Files` and commit the saved `.calendar` files and any originals you want to keep. Use a private repository for family material. The public Calendar Studio repository holds the app, built-in art, and examples.
 
-To keep working files in Git, use a separate repository in **Calendar Files**. Commit the `.calendar` releases and originals you want to keep. The public Studio repository contains the app, its artwork, and examples. Use a private repository for calendars or originals you want to keep private.
+## Develop and verify
 
-You can try **Import file** with the [December Christmas example](examples/December-2026-Christmas_2026-12-05_16-10-32-548Z.calendar) or the [November Woodland example](examples/November-2026-Woodland_2026-12-05_15-50-20-072Z.calendar).
+Open [index.html](index.html) directly to try a source change. Run the offline browser suite from the repository root with Git, Node.js 22 or newer, and Chrome or Edge installed.
 
-## Verify locally
+```sh
+node tests/browser-archive.cjs
+```
 
-Run `node tests/browser-archive.cjs` with Git, Node.js 22 or later, and Chrome or Edge installed. The test uses temporary browser profiles and blocks web requests. It exercises the loader, separate folder saves, HTMX updates, pointer dragging, concurrent saves, two releases recovered from Git, browser reload, and one-page Letter PDF rendering. Set `CALENDAR_BROWSER_PATH` if your browser is installed in a different location.
+Set `CALENDAR_BROWSER_PATH` if the suite cannot find your browser. The suite uses temporary profiles and tests editing, draft recovery, file saves and reopening, Git archival, and PDF output across all four paper formats.
 
-## Project files
-
-- `src/calendar.js` holds date calculations, layouts, and the versioned calendar file format.
-- `src/calendar-view.js` renders the calendar and uses [HTMX’s swap API](https://htmx.org/api/#swap) to update date and title markup generated in the browser. Photos and stickers use separate DOM controls.
-- `src/calendar-library.js` handles IndexedDB storage and concurrent saves. `src/studio.js` connects the editor controls to the model, view, and library.
-- `src/calendar-files.js` handles file selection, working folders, and editable file copies.
-- `styles.css` defines both the editor and the print layout.
-- `vendor/htmx/` contains [HTMX 2.0.11](https://github.com/bigskysoftware/htmx/releases/tag/v2.0.11) and its [0BSD license](vendor/htmx/LICENSE). The editor loads this local copy and uses no HTMX requests.
-- `assets/` contains original fall and Christmas sticker PNGs. The built-in image generator made transparent watercolor and colored-pencil sticker sheets, which were split into individual files for the editor. Christmas illustrations are in `assets/christmas-*.png`.
-- [`assets/brand/`](assets/brand/) contains the app logo and the Windows shortcut icon. The logo was made with the built-in image generator and packaged in seven Windows icon sizes.
-
-<details>
-<summary>Sticker artwork prompt</summary>
-
-> Create one transparent PNG sticker sheet for a printable family calendar, original hand-drawn children's-book clip art. Reference photos in conversation are mood only. Exactly ten separate compact stickers, five columns by two rows on a landscape sheet, equal cells, with ample fully transparent gutters and no objects crossing cell boundaries. Top row left to right: red and golden autumn maple leaf and olive sprig cluster; smiling squat orange pumpkin with tiny boots; smiling warm brown hedgehog holding a russet leaf; red squirrel holding an acorn; friendly little turkey with rust-orange fanned feathers. Bottom row left to right: small cozy autumn gnome in floppy mustard cap with a cream beard; pair of knitted orange patterned socks; green vintage pickup truck carrying three pumpkins; loose wreath of yellow and orange autumn leaves with open transparent middle; two acorns with a little olive sprig. Each group centered exactly in its slot, no labels or text, no frames, no calendar, no paper or shadows across cells. Cozy watercolor and colored pencil texture, bold readable silhouettes, deep cocoa ink accents, warm orange, terracotta and sage, genuine transparent background. Each sticker will be cropped as a separate movable object.
-
-</details>
-
-<details>
-<summary>App logo prompt</summary>
-
-> Design one polished original Windows app icon for Calendar Studio, an offline tool for building printable monthly calendars. A bold front-facing warm ivory calendar page with two small rounded binder tabs, on a deep evergreen rounded-square base. The date grid is suggested by four large interlocking toy-block shapes, in warm terracotta, golden ochre, and pale mint, with one or two subtle circular studs. Crisp graphic silhouettes, even margins, minimal detail, slight soft dimension inside the badge only, easy to recognize as a calendar even at 16 pixels. Center the compact square badge, nearly filling the canvas with a small uniform genuinely transparent margin. No text, numerals, lettering, external shadows, separate objects, trademarked designs, or opaque background outside the badge. Output one square icon on true transparent alpha.
-
-</details>
-
-<details>
-<summary>Christmas artwork prompt</summary>
-
-> Create a single horizontal transparent sticker sheet for an editable, printable December family calendar. Exactly eight separate illustrations arranged in a strict four-column by two-row evenly spaced grid, each centered in its own cell with generous clear alpha gutters. Top row left to right: a horizontal sprig of green holly leaves with bright red berries; a decorated evergreen Christmas tree with a small gold star and tidy tree skirt; a smiling snowman with a red knit scarf and dark green hat; a tiny snowy Christmas cottage with amber-lit windows and a pine beside it. Bottom row left to right: a smiling gingerbread person with white icing and a red bow; two wrapped Christmas presents with red and pine-green ribbon; a festive evergreen wreath with a small red bow and open transparent center; a pair of gold jingle bells with a cranberry ribbon. Original hand-painted watercolor and colored pencil Christmas clip art, gently textured, crisp silhouettes, timeless storybook charm. Restrained evergreen and cranberry palette with antique gold and soft snowy white. Genuine transparent alpha background; no white backdrop, panels, calendar, text, labels, surrounding sparkles, drop shadow, or scenery crossing a cell boundary. Keep all edges fully inside the cells so I can cut the single sheet into eight independently movable images.
-
-</details>
+See [AGENTS.md](AGENTS.md) for the source map and contributor guidance, and [design notes](docs/design-notes.md) for holiday references and artwork provenance.

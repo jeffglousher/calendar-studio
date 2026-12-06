@@ -8,10 +8,13 @@
   <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
   <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"historyEnabled":false,"historyCacheSize":0,"includeIndicatorStyles":false}'>
   <title>Calendar Studio</title>
+  <style id="print-page-size">@page { size: letter landscape; }</style>
   <link rel="icon" type="image/png" href="assets/brand/calendar-studio.png">
   <link rel="stylesheet" href="styles.css">
   <script defer src="vendor/htmx/htmx.min.js"></script>
   <script defer src="src/calendar.js"></script>
+  <script defer src="src/calendar-designs.js"></script>
+  <script defer src="src/calendar-presets.js"></script>
   <script defer src="src/calendar-library.js"></script>
   <script defer src="src/windows-workspace.js"></script>
   <script defer src="src/calendar-files.js"></script>
@@ -36,83 +39,105 @@
     </div>
   </div>
   <header class="topbar" inert>
-    <a class="brand" href="#workspace"><img class="brand-mark" src="assets/brand/calendar-studio.png" width="36" height="36" alt=""> Calendar Studio</a>
+    <h1><a class="brand" href="#workspace"><img class="brand-mark" src="assets/brand/calendar-studio.png" width="36" height="36" alt="">Calendar Studio</a></h1>
     <div class="top-actions">
-      <button id="open-file" class="button">Library</button>
-      <button id="save-file" class="button">Save copy</button>
-      <button id="print" class="button primary">Print / PDF</button>
+      <div class="calendar-actions" role="group" aria-label="Find or create calendars">
+        <button id="browse-months" class="button" aria-haspopup="dialog">Browse months…</button>
+        <button id="new-calendar" class="button" aria-haspopup="dialog">New calendar…</button>
+        <button id="open-file" class="button" aria-haspopup="dialog">Calendar history…</button>
+      </div>
+      <div class="output-actions" role="group" aria-label="Save and print">
+        <button id="save-file" class="button">Save version</button>
+        <button id="print" class="button primary" aria-haspopup="dialog">Print / PDF…</button>
+      </div>
     </div>
   </header>
   <main id="workspace" class="workspace" inert>
-    <header class="workspace-heading">
-      <div><h1>Your calendars</h1><p id="save-status" role="status">Opening your calendars…</p><p id="folder-status" role="status"></p></div>
-      <button id="new-calendar" class="button primary">＋ New calendar</button>
-    </header>
+    <div class="workspace-status">
+      <p id="workspace-location" hidden></p>
+      <p id="save-status" role="status">Opening your calendars…</p>
+      <p id="folder-status" role="status"></p>
+    </div>
     <div class="editor">
-      <aside class="sidebar" aria-label="Calendar tools">
-        <div class="panel">
-          <h2>Page setup</h2>
-          <div class="field-pair">
-            <label class="field">Month<select id="month"></select></label>
-            <label class="field">Year<input id="year" type="number" min="1900" max="2199" required></label>
-          </div>
-          <label class="field">Name on page<input id="name" maxlength="60" placeholder="Optional"></label>
-          <fieldset class="styles"><legend>Theme</legend>
-            <div class="style-choices">
-              <button type="button" class="style-choice" data-theme="woodland"><span class="style-preview woodland" aria-hidden="true"></span>Woodland</button>
-              <button type="button" class="style-choice" data-theme="dotted"><span class="style-preview dotted" aria-hidden="true"></span>Dotted</button>
-              <button type="button" class="style-choice" data-theme="christmas"><span class="style-preview christmas" aria-hidden="true"></span>Christmas</button>
-              <button type="button" class="style-choice" data-theme="plain"><span class="style-preview plain" aria-hidden="true"></span>Plain</button>
-            </div>
-          </fieldset>
-          <details class="advanced-panel">
-            <summary>More page options</summary>
-            <label class="field">Week starts on<select id="week-start"><option value="0">Sunday</option><option value="1">Monday</option></select></label>
-            <label class="field">Color scheme<select id="scheme"></select></label>
-            <fieldset class="styles colors"><legend>Page colors</legend><div id="page-colors"></div></fieldset>
-          </details>
-        </div>
-        <div class="panel items-panel">
-          <h2>Add to the page</h2>
-          <div class="add-tools">
-            <button id="add-photo" class="button"><span aria-hidden="true">▧</span> Photo</button>
-            <button id="add-sticker" class="button"><span aria-hidden="true">✦</span> Sticker</button>
-            <button id="add-text" class="button"><span aria-hidden="true">Aa</span> Text</button>
-          </div>
-          <div id="selection" hidden>
-            <div id="object-controls" hidden>
-              <h3 id="selected-item"></h3>
-              <label id="object-text-field" class="field" hidden>Text<input id="object-text" maxlength="100"></label>
-              <label id="object-color-field" class="field color-field" hidden>Text color<input id="object-color" type="color"></label>
-              <label class="field slider-field"><span>Size <output id="size-value"></output></span><input id="size" type="range" min="3" max="70" step="1"></label>
-              <label class="field slider-field"><span>Rotate <output id="rotation-value"></output></span><input id="rotation" type="range" min="-180" max="180" step="1"></label>
-              <div class="item-actions">
-                <button id="remove" class="button danger">Remove</button>
-              </div>
-            </div>
-            <details id="layers-panel" class="advanced-panel">
-              <summary>Layers</summary>
-              <ol id="layers" class="layer-list" aria-label="Layers from front to back"></ol>
-              <div id="layer-order" class="item-actions" hidden>
-                <button id="raise" class="button" title="Move in front of other items">Bring front</button>
-                <button id="lower" class="button" title="Move behind other items">Send back</button>
-              </div>
-            </details>
-          </div>
-        </div>
-      </aside>
       <section class="preview-panel" aria-label="Calendar page">
         <div class="preview-toolbar">
-          <span class="paper-label"><span aria-hidden="true">▤</span> Letter landscape</span>
-          <div class="history-actions"><button id="undo" class="button" title="Undo (Ctrl+Z)">↶ Undo</button><button id="redo" class="button" title="Redo (Ctrl+Shift+Z)">↷ Redo</button></div>
+          <span id="paper-label" class="paper-label">US Letter · Landscape</span>
+          <div class="history-actions" role="group" aria-label="Undo and redo edits">
+            <button id="undo" class="button" title="Undo (Ctrl+Z)"><span aria-hidden="true">↶</span> Undo</button>
+            <button id="redo" class="button" title="Redo (Ctrl+Shift+Z)"><span aria-hidden="true">↷</span> Redo</button>
+          </div>
         </div>
         <div class="page-surround">
           <article id="paper" class="paper" aria-label="Editable calendar">
             <div class="paper-content"><div id="calendar-dates"></div><div id="calendar-objects" class="objects"></div></div>
           </article>
         </div>
-        <p class="preview-hint">Click a date to add a note. Drag a photo, sticker, or text to move it.</p>
+        <div class="preview-footer">
+          <p>Select a date to open its note editor. Drag artwork to move it.</p>
+        </div>
       </section>
+      <aside class="sidebar" aria-label="Calendar tools">
+        <div class="editor-switch" role="group" aria-label="Editor controls">
+          <button type="button" class="button" id="settings-mode" aria-controls="calendar-settings" aria-pressed="true">Calendar settings</button>
+          <button type="button" class="button" id="items-mode" aria-controls="page-items" aria-pressed="false">Page items</button>
+        </div>
+        <div id="add-tools" class="panel add-tools" role="group" aria-labelledby="add-tools-label">
+          <h2 id="add-tools-label">Add items</h2>
+          <div class="add-buttons">
+            <button id="add-photo" class="button" aria-haspopup="dialog"><span class="add-icon photo-icon" aria-hidden="true"></span>Photo…</button>
+            <button id="add-sticker" class="button" aria-haspopup="dialog"><span class="add-icon sticker-icon" aria-hidden="true">✦</span>Sticker…</button>
+            <button id="add-text" class="button" aria-haspopup="dialog"><span class="add-icon text-icon" aria-hidden="true">Aa</span>Text…</button>
+          </div>
+        </div>
+        <div id="calendar-settings" class="panel settings-group">
+          <div class="calendar-details">
+            <h2>Calendar details</h2>
+            <div class="field-pair">
+              <label class="field">Month<select id="month"></select></label>
+              <label class="field">Year<input id="year" type="number" min="1900" max="2199" required></label>
+            </div>
+            <label class="field">Name on page<input id="name" maxlength="60" placeholder="Optional"></label>
+            <label class="field">Week starts on<select id="week-start"><option value="0">Sunday</option><option value="1">Monday</option></select></label>
+          </div>
+          <details id="appearance-panel" class="tool-panel">
+            <summary id="theme-summary">Theme</summary>
+            <p class="tool-note">Changing the theme replaces its preset decorations.</p>
+            <div id="theme-choices" class="style-choices" role="group" aria-label="Themes"></div>
+          </details>
+          <details id="colors-panel" class="tool-panel">
+            <summary id="colors-summary">Colors</summary>
+            <label class="field">Color scheme<select id="scheme"></select></label>
+            <fieldset id="custom-colors" class="styles" hidden><legend>Custom colors</legend><div id="page-colors"></div></fieldset>
+          </details>
+          <details id="format-panel" class="tool-panel">
+            <summary>Page format</summary>
+            <label class="field">Paper size<select id="paper-size"></select></label>
+            <label class="field">Orientation<select id="orientation"></select></label>
+          </details>
+        </div>
+        <div id="page-items" class="panel" hidden>
+          <div id="item-browser">
+            <h2 id="item-list-title">Items on this page</h2>
+            <p id="empty-items" class="tool-note" hidden>No items on this page yet.</p>
+            <ol id="layers" class="layer-list" aria-labelledby="item-list-title"></ol>
+          </div>
+          <section id="object-controls" aria-labelledby="selected-item" hidden>
+            <button id="deselect" class="button item-back" type="button"><span aria-hidden="true">←</span> Back to items</button>
+            <h2 id="selected-item" tabindex="-1"></h2>
+            <button id="edit-text" class="button" type="button" aria-haspopup="dialog" hidden>Edit text…</button>
+            <label id="object-color-field" class="field color-field" hidden>Text color<input id="object-color" type="color"></label>
+            <label class="field slider-field"><span>Size <output id="size-value"></output></span><input id="size" type="range" min="3" max="70" step="1"></label>
+            <label class="field slider-field"><span>Rotate <output id="rotation-value"></output></span><input id="rotation" type="range" min="-180" max="180" step="1"></label>
+            <div class="item-actions" role="group" aria-label="Item order">
+              <button id="raise" class="button">Bring to front</button>
+              <button id="lower" class="button">Send to back</button>
+            </div>
+            <div class="item-actions selection-actions">
+              <button id="remove" class="button danger">Remove</button>
+            </div>
+          </section>
+        </div>
+      </aside>
     </div>
   </main>
 
@@ -120,53 +145,97 @@
   <input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" multiple hidden>
 
   <dialog id="library-dialog" aria-labelledby="library-title">
-    <h2 id="library-title">Calendar library</h2>
-    <label class="field">Working drafts<select id="documents"></select></label>
+    <h2 id="library-title">Calendar history</h2>
     <section class="saved-section" aria-labelledby="saved-calendars-title">
-      <h3 id="saved-calendars-title">Saved copies</h3>
+      <h3 id="saved-calendars-title">Saved versions in your local folder</h3>
       <p id="library-location"></p>
       <p id="library-status" role="status"></p>
-      <button id="choose-folder" class="button" type="button" hidden>Connect Calendar Files</button>
+      <button id="choose-folder" class="button" type="button" aria-haspopup="dialog" hidden>Connect Calendar Files…</button>
       <ul id="calendar-files" class="calendar-files"></ul>
     </section>
+    <label class="field draft-picker">Drafts in this browser<select id="documents"></select></label>
+    <details id="file-options" class="advanced-panel">
+      <summary>Other file options</summary>
+      <div class="file-actions">
+        <button id="open-other-file" class="button" type="button" aria-haspopup="dialog">Open another file…</button>
+        <button id="save-elsewhere" class="button" type="button" aria-haspopup="dialog">Save a copy elsewhere…</button>
+      </div>
+    </details>
     <div class="dialog-actions">
-      <button id="download-copy" class="button" type="button">Download copy</button>
-      <button id="import-file" class="button" type="button">Import file</button>
       <button type="button" class="button primary" data-close>Close</button>
     </div>
   </dialog>
 
-  <dialog id="new-dialog">
+  <dialog id="connect-save-dialog" aria-labelledby="connect-save-title">
+    <h2 id="connect-save-title">Connect Calendar Files</h2>
+    <p id="connect-save-location"></p>
+    <p id="connect-save-status" role="status"></p>
+    <div class="dialog-actions">
+      <button type="button" class="button" data-close>Cancel</button>
+      <button id="connect-and-save" type="button" class="button primary" aria-haspopup="dialog">Connect and save…</button>
+    </div>
+  </dialog>
+
+  <dialog id="months-dialog" aria-labelledby="months-title">
+    <header class="month-gallery-header">
+      <h2 id="months-title">Browse months</h2>
+      <div class="gallery-fields">
+        <label class="field">Year<input id="browse-year" type="number" min="1900" max="2199" step="1" required></label>
+      </div>
+    </header>
+    <div id="month-gallery" class="month-gallery"></div>
+    <div class="dialog-actions"><button type="button" class="button" data-close>Close</button></div>
+  </dialog>
+  <dialog id="new-dialog" aria-labelledby="new-title">
     <form id="new-form">
-      <h2>New calendar</h2>
+      <h2 id="new-title">New calendar</h2>
       <div class="field-pair">
         <label class="field">Month<select id="new-month"></select></label>
         <label class="field">Year<input id="new-year" type="number" min="1900" max="2199" required></label>
       </div>
       <label class="field">Name on page<input id="new-name" maxlength="60" placeholder="Optional"></label>
-      <label id="new-theme-field" class="field">Theme<select id="new-theme"></select></label>
+      <div id="new-theme-field">
+        <label class="field">Theme<select id="new-theme" aria-describedby="preset-hint"></select></label>
+        <p id="preset-hint" class="tool-note">The monthly preset includes its own artwork and U.S. and Canadian holiday notes.</p>
+      </div>
       <label class="check-field"><input id="reuse-layout" type="checkbox"> Reuse the open calendar’s layout, colors, and page items</label>
       <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button class="button primary">Create calendar</button></div>
     </form>
   </dialog>
-  <dialog id="day-dialog">
+  <dialog id="day-dialog" aria-labelledby="day-title">
     <form id="day-form">
       <h2 id="day-title"></h2>
+      <ul id="day-holidays" class="day-holidays" hidden></ul>
       <label class="field">Note<textarea id="day-note" rows="4" maxlength="240" placeholder="Birthday, appointment, or a reminder"></textarea></label>
       <label class="check-field"><input id="day-accent" type="checkbox"> Highlight this note</label>
       <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button class="button primary">Save note</button></div>
     </form>
   </dialog>
-  <dialog id="sticker-dialog">
-    <h2>Choose a sticker</h2>
-    <div id="sticker-list" class="sticker-list"></div>
+  <dialog id="sticker-dialog" aria-labelledby="sticker-title">
+    <h2 id="sticker-title">Choose a sticker</h2>
+    <section aria-labelledby="month-stickers-title">
+      <h3 id="month-stickers-title">For this month</h3>
+      <div id="sticker-list" class="sticker-list"></div>
+    </section>
+    <details id="regional-stickers" class="advanced-panel">
+      <summary>U.S. and Canadian stickers</summary>
+      <div id="regional-sticker-list" class="sticker-list"></div>
+    </details>
+    <details id="construction-stickers" class="advanced-panel">
+      <summary>Christmas Construction stickers</summary>
+      <div id="construction-sticker-list" class="sticker-list"></div>
+    </details>
+    <details id="all-stickers" class="advanced-panel">
+      <summary>More stickers</summary>
+      <div id="more-stickers" class="sticker-list"></div>
+    </details>
     <div class="dialog-actions"><button type="button" class="button" data-close>Close</button></div>
   </dialog>
-  <dialog id="text-dialog">
+  <dialog id="text-dialog" aria-labelledby="text-title">
     <form id="text-form">
-      <h2>Add text</h2>
-      <label class="field">Text<input id="text-value" maxlength="100" required></label>
-      <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button class="button primary">Add text</button></div>
+      <h2 id="text-title">Add text</h2>
+      <label class="field">Text<input id="text-value" maxlength="100" required autofocus></label>
+      <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button id="text-submit" class="button primary">Add to page</button></div>
     </form>
   </dialog>
 </body>
